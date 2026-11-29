@@ -51,6 +51,8 @@ async def config(
             "approvals": True,
             "scheduler": True,
             "memory": True,
+            "notifications": True,
+            "maintenance": settings.maintenance_enabled,
         },
         "limits": {
             "run_request_limit": settings.run_request_limit,
@@ -74,5 +76,19 @@ async def config(
         },
         "approvals": {
             "timeout_seconds": settings.approval_timeout_seconds,
+        },
+        "notifications": {
+            "webhook_configured": settings.notify_webhook_url is not None,
+        },
+        "maintenance": {
+            "enabled": settings.maintenance_enabled,
+            "interval_seconds": settings.maintenance_interval_seconds,
+            "retention": {
+                "run_event_days": settings.retention_run_event_days,
+                "audit_days": settings.retention_audit_days,
+                "workspace_audit_days": settings.retention_workspace_audit_days,
+                "snapshot_days": settings.retention_snapshot_days,
+                "notification_days": settings.retention_notification_days,
+            },
         },
     }

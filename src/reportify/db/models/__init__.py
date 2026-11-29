@@ -7,6 +7,7 @@ from reportify.db.models.dataset_snapshot import DatasetSnapshot
 from reportify.db.models.mcp import MCPServer, MCPToolCache
 from reportify.db.models.memory import Memory
 from reportify.db.models.metadata import ColumnMetadata, TableMetadata
+from reportify.db.models.notification import Notification
 from reportify.db.models.report import ReportRef
 from reportify.db.models.schedule import Schedule
 from reportify.db.models.secret import Secret
@@ -25,6 +26,7 @@ __all__ = [
     "MCPToolCache",
     "Memory",
     "Message",
+    "Notification",
     "ReportRef",
     "RunEvent",
     "Schedule",

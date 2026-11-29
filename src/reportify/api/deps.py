@@ -14,9 +14,11 @@ from reportify.modules.connectors.data_source_service import DataSourceService
 from reportify.modules.connectors.metadata import MetadataService
 from reportify.modules.connectors.profiling import ProfilingService
 from reportify.modules.conversation.service import ConversationService
+from reportify.modules.maintenance.service import MaintenanceService
 from reportify.modules.mcp.hub import MCPHub
 from reportify.modules.mcp.runtime import MCPRuntime
 from reportify.modules.memory.service import MemoryService
+from reportify.modules.notifications.service import NotificationService
 from reportify.modules.reports.service import ReportService
 from reportify.modules.reports.templates import ReportTemplateService
 from reportify.modules.runtime.runtime import AgentRuntime
@@ -85,6 +87,14 @@ def get_report_service(request: Request) -> ReportService:
 
 def get_memory_service(request: Request) -> MemoryService:
     return request.app.state.memory_service
+
+
+def get_notification_service(request: Request) -> NotificationService:
+    return request.app.state.notification_service
+
+
+def get_maintenance_service(request: Request) -> MaintenanceService:
+    return request.app.state.maintenance_service
 
 
 def get_mcp_hub(request: Request) -> MCPHub:

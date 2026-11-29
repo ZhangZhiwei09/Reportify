@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from reportify.core.errors import Conflict, NotFound, ValidationFailed
 from reportify.db.models import AnalysisTask, DatasetSnapshot, ReportRef
 from reportify.db.repositories import reports as reports_repo
+from reportify.modules.notifications.service import NotificationService
 from reportify.modules.reports import renderer as renderer_mod
 from reportify.modules.reports.diff import diff_schemas
 from reportify.modules.reports.schemas import (
@@ -25,6 +27,7 @@ from reportify.modules.reports.schemas import (
 )
 
 MAX_CHAIN = 100
+logger = logging.getLogger(__name__)
 
 
 class ReportService:
@@ -32,9 +35,12 @@ class ReportService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         reports_dir: Path,
+        *,
+        notifications: NotificationService | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._reports_dir = Path(reports_dir)
+        self._notifications = notifications
 
     @property
     def reports_dir(self) -> Path:
@@ -91,6 +97,7 @@ class ReportService:
                 task.report_ref_id = report.id
                 await session.commit()
 
+        await self._notify_generated(report, schema, task_id=task_id, run_id=run_id)
         return ReportRefView(
             **{
                 "id": report.id,
@@ -108,6 +115,36 @@ class ReportService:
                 "parent_report_id": report.parent_report_id,
             }
         )
+
+    async def _notify_generated(
+        self,
+        report: ReportRef,
+        schema: ReportSchema,
+        *,
+        task_id: UUID,
+        run_id: UUID,
+    ) -> None:
+        if self._notifications is None:
+            return
+        try:
+            await self._notifications.notify(
+                kind="report_generated",
+                level="info",
+                title=f"报告已生成：{schema.title}",
+                body=f"版本 v{report.version}",
+                task_id=task_id,
+                run_id=run_id,
+                report_id=report.id,
+                payload={
+                    "version": report.version,
+                    "renderer": renderer_mod.RENDERER_ID,
+                },
+            )
+        except Exception:  # noqa: BLE001 - a notification must not fail generation
+            logger.exception(
+                "failed to record report notification",
+                extra={"report_id": str(report.id)},
+            )
 
     async def revisions(self, report_id: UUID) -> list[ReportRevisionRead]:
         """Walk ``parent_report_id`` up to the root; oldest version first."""

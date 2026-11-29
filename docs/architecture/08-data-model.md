@@ -467,6 +467,28 @@
 **CHECK**：`(scope='global' AND scope_id IS NULL) OR (scope='conversation' AND scope_id IS NOT NULL)`。
 **索引**：`(scope, scope_id)`、`(created_at)`。
 
+### 6.22 `notification`
+
+> M12 引入；不属于任何 SSE 连接的用户可见事件。
+
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `id` | UUID | PK | |
+| `kind` | text(32) | NOT NULL, CHECK | `run_failed` / `run_timed_out` / `approval_required` / `report_generated` / `schedule_skipped` / `schedule_failed` |
+| `level` | text(8) | NOT NULL, CHECK | `info` / `warning` / `error` |
+| `title` | text | NOT NULL | ≤200 字符 |
+| `body` | text | NOT NULL DEFAULT `''` | ≤4000 字符 |
+| `task_id` | UUID | FK → `analysis_task.id`, NULL, SET NULL | |
+| `run_id` | UUID | FK → `task_run.id`, NULL, SET NULL | |
+| `report_id` | UUID | FK → `report_ref.id`, NULL, SET NULL | |
+| `payload` | JSONB | NOT NULL DEFAULT `{}` | 审批 id、schedule id 等 |
+| `read_at` | timestamptz | NULL | |
+| `delivered_at` | timestamptz | NULL | Webhook 成功时间 |
+| `delivery_error` | text | NULL | Webhook/SSRF 失败原因（≤500） |
+| `created_at` | timestamptz | NOT NULL | |
+
+**索引**：`(created_at)`、`(created_at) WHERE read_at IS NULL`。
+
 ---
 
 ## 7. 关系与 ER 图
@@ -529,10 +551,13 @@ erDiagram
 | `tool_call_audit` | 默认 180 天；安全审计优先保留 |
 | `dataset_snapshot` | 默认 90 天；`expires_at` 到期可清理 |
 | `workspace_audit` | 默认 90 天 |
+| `notification` | 默认 30 天 |
 | 报告 HTML | 跟随 `report_ref`，由文件清理策略管理 |
 | `secret` | 长期；轮换保留 `key_version` |
 
-清理任务由 `schedule`（`schedule` 表 + 进程内 tick）承担触发，具体清理策略仍属 §12+；本模型只定义字段。
+> 实现注记（2026-11-29，M12）：保留期由 `MaintenanceService` 每小时按上述窗口清理，
+> 用 `pg_try_advisory_xact_lock` 保证多进程互斥，并提供 `POST /api/v1/maintenance/run` 手动触发。
+> 删除只按时间与 `expires_at`；报告文件不在此列。
 
 ---
 

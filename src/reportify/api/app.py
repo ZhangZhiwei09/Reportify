@@ -17,8 +17,10 @@ from reportify import __version__
 from reportify.api.middleware import SecurityHeadersMiddleware
 from reportify.api.routes.conversations import router as conversations_router
 from reportify.api.routes.data_sources import router as data_sources_router
+from reportify.api.routes.maintenance import router as maintenance_router
 from reportify.api.routes.mcp import router as mcp_router
 from reportify.api.routes.memory import router as memory_router
+from reportify.api.routes.notifications import router as notifications_router
 from reportify.api.routes.pages import router as pages_router
 from reportify.api.routes.report_templates import router as report_templates_router
 from reportify.api.routes.reports import router as reports_router
@@ -41,9 +43,11 @@ from reportify.modules.connectors.errors import DataLayerError
 from reportify.modules.connectors.metadata import MetadataService
 from reportify.modules.connectors.profiling import ProfilingService
 from reportify.modules.conversation.service import ConversationService
+from reportify.modules.maintenance.service import MaintenanceService, RetentionPolicy
 from reportify.modules.mcp.hub import MCPHub
 from reportify.modules.mcp.runtime import MCPRuntime
 from reportify.modules.memory.service import MemoryService
+from reportify.modules.notifications.service import NotificationService
 from reportify.modules.reports.service import ReportService
 from reportify.modules.reports.templates import ReportTemplateService
 from reportify.modules.runtime.agent_factory import build_agent, build_model
@@ -77,7 +81,33 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tool_registry = ToolRegistry(session_factory)
     broker = EventBroker()
     event_publisher = EventPublisher(session_factory, broker)
-    report_service = ReportService(session_factory, settings.reports_dir)
+    notification_service = NotificationService(
+        session_factory,
+        webhook_url=(
+            settings.notify_webhook_url.get_secret_value()
+            if settings.notify_webhook_url is not None
+            else None
+        ),
+        allow_loopback=settings.allow_loopback,
+        timeout_seconds=settings.notify_webhook_timeout_seconds,
+    )
+    report_service = ReportService(
+        session_factory,
+        settings.reports_dir,
+        notifications=notification_service,
+    )
+    maintenance_service = MaintenanceService(
+        session_factory,
+        RetentionPolicy(
+            run_event_days=settings.retention_run_event_days,
+            audit_days=settings.retention_audit_days,
+            workspace_audit_days=settings.retention_workspace_audit_days,
+            snapshot_days=settings.retention_snapshot_days,
+            notification_days=settings.retention_notification_days,
+        ),
+        enabled=settings.maintenance_enabled,
+        interval_seconds=settings.maintenance_interval_seconds,
+    )
     memory_service = MemoryService(session_factory, max_items=settings.memory_max_items)
     workspace_loader = WorkspaceLoader(settings.workspace_dir)
     assembler = ContextAssembler(
@@ -117,6 +147,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         events=event_publisher,
         agent=agent,
         mcp=mcp_runtime,
+        notifications=notification_service,
     )
 
     app.state.engine = engine
@@ -127,6 +158,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.event_publisher = event_publisher
     app.state.report_service = report_service
     app.state.memory_service = memory_service
+    app.state.notification_service = notification_service
+    app.state.maintenance_service = maintenance_service
     app.state.conversation_service = ConversationService(
         session_factory,
         max_prompt_chars=settings.max_prompt_chars,
@@ -146,6 +179,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         enabled=settings.scheduler_enabled,
         tick_seconds=settings.scheduler_tick_seconds,
         batch_size=settings.scheduler_batch_size,
+        notifications=notification_service,
     )
     app.state.mcp_hub = mcp_hub
     app.state.mcp_runtime = mcp_runtime
@@ -159,8 +193,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if recovered:
             logger.warning("recovered %s stale runs", recovered)
         await app.state.scheduler.start()
+        await maintenance_service.start()
         yield
     finally:
+        await maintenance_service.stop()
         await app.state.scheduler.stop()
         await runtime.shutdown()
         await connector_registry.close_all()
@@ -208,6 +244,8 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None) 
     app.include_router(reports_router)
     app.include_router(mcp_router)
     app.include_router(memory_router)
+    app.include_router(notifications_router)
+    app.include_router(maintenance_router)
     app.include_router(skills_router)
     app.include_router(report_templates_router)
     app.include_router(workspace_router)

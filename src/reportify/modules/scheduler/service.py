@@ -25,6 +25,7 @@ from reportify.core.errors import ApiError, Conflict, InvalidArgument, NotFound
 from reportify.db.models import Message, Schedule, TaskRun
 from reportify.db.repositories import schedules as schedules_repo
 from reportify.db.repositories import tasks as tasks_repo
+from reportify.modules.notifications.service import NotificationService
 from reportify.modules.runtime.runtime import AgentRuntime
 from reportify.modules.runtime.schemas import RunRequest, Trigger
 from reportify.modules.scheduler.cron import CronError, CronExpression, resolve_timezone
@@ -60,12 +61,14 @@ class SchedulerService:
         enabled: bool = True,
         tick_seconds: float = 15.0,
         batch_size: int = 10,
+        notifications: NotificationService | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._runtime = runtime
         self._enabled = enabled
         self._tick_seconds = max(1.0, float(tick_seconds))
         self._batch_size = max(1, batch_size)
+        self._notifications = notifications
         self._loop_task: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------------ CRUD
@@ -270,6 +273,21 @@ class SchedulerService:
                     status="skipped" if exc.code == "conversation_busy" else "failed",
                     error={"code": exc.code, "detail": exc.detail},
                 )
+            await self._notify(
+                claim,
+                kind=(
+                    "schedule_skipped"
+                    if exc.code == "conversation_busy"
+                    else "schedule_failed"
+                ),
+                level="warning" if exc.code == "conversation_busy" else "error",
+                title=(
+                    "定时任务已跳过"
+                    if exc.code == "conversation_busy"
+                    else "定时任务派发失败"
+                ),
+                body=f"{exc.code}: {exc.detail}",
+            )
             raise
 
         async with self._session_factory() as session:
@@ -313,6 +331,35 @@ class SchedulerService:
             await asyncio.sleep(self._tick_seconds)
 
     # ---------------------------------------------------------------- helpers
+
+    async def _notify(
+        self,
+        claim: ScheduleClaim,
+        *,
+        kind: str,
+        level: str,
+        title: str,
+        body: str,
+    ) -> None:
+        if self._notifications is None:
+            return
+        try:
+            await self._notifications.notify(
+                kind=kind,
+                level=level,
+                title=title,
+                body=body,
+                task_id=claim.task_id,
+                payload={
+                    "schedule_id": str(claim.schedule_id),
+                    "scheduled_for": claim.scheduled_for.isoformat(),
+                },
+            )
+        except Exception:  # noqa: BLE001 - notifications are best-effort
+            logger.exception(
+                "failed to record schedule notification",
+                extra={"schedule_id": str(claim.schedule_id)},
+            )
 
     async def _require(self, session: AsyncSession, schedule_id: UUID) -> Schedule:
         schedule = await schedules_repo.get(session, schedule_id)

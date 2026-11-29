@@ -75,6 +75,17 @@ class Settings(BaseSettings):
     memory_enabled: bool = True
     memory_max_items: int = 5
 
+    # Notifications and retention (M12).
+    notify_webhook_url: SecretStr | None = None
+    notify_webhook_timeout_seconds: float = 5.0
+    maintenance_enabled: bool = True
+    maintenance_interval_seconds: float = 3600.0
+    retention_run_event_days: int = 90
+    retention_audit_days: int = 180
+    retention_workspace_audit_days: int = 90
+    retention_snapshot_days: int = 90
+    retention_notification_days: int = 30
+
     # Observability. Unset means tracing is a no-op (09 §10).
     otel_exporter_otlp_endpoint: str | None = None
 

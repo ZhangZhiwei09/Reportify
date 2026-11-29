@@ -10,6 +10,7 @@ dependencies = [
     "asyncpg>=0.29,<1",
     "cryptography>=50.0.2",
     "fastapi>=0.115,<1",
+    "httpx2>=2.16,<3",
     "jinja2>=3.1,<4",
     "opentelemetry-api>=1.20,<2",
     "opentelemetry-exporter-otlp-proto-http>=1.20,<2",
@@ -25,7 +26,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.16.2",
     "pytest>=8,<9",
     "pytest-asyncio>=1",
     "ruff>=0.5,<1",
@@ -47,6 +47,8 @@ addopts = "-ra --basetemp=.pytest-tmp"
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# Scratch files dropped in the repository root are not part of the project.
+extend-exclude = [".douyin-port", "Underlying_Operations.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]

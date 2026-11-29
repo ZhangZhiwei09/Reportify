@@ -216,11 +216,12 @@ sequenceDiagram
 - Workspace / Skills / Templates 文件化加载。
 - 定时任务：`schedule` 表、Cron 解析、tick 派发与 `/schedules` API。
 - 长期记忆：`memory` 表与词面召回注入（`plan.memory_used` 可追溯）。
+- 保留期清理（advisory lock）与通知（存储 + 可选 Webhook + 顶栏徽标）。
 - 5 个既有视图 + MCP / Skills / Templates 3 个配置视图。
 
 **不包含**：
 
-- 上下文自动压缩、报告版本回滚/分支、ARQ 队列与通知渠道（§12+）。
+- 上下文自动压缩、报告版本回滚/分支、ARQ 队列与多渠道通知（§12+）。
 - 脚本沙箱、多数据源 Connector、多用户与 RBAC。
 - 报告内追问、在线筛选、下钻。
 

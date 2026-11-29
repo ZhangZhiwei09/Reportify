@@ -191,6 +191,20 @@
 
 > `POST` 的 `scope=conversation` 必须带存在的 `conversation_id`（否则 404）；`scope=global` 不得带 `conversation_id`（422）。
 
+### 5.7 通知与运维（M12）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/notifications` | 通知列表（`unread_only`、`limit`、`offset`） |
+| GET | `/notifications/unread-count` | 未读数（顶栏徽标轮询） |
+| POST | `/notifications/{id}/read` | 标记单条已读 |
+| POST | `/notifications/read-all` | 全部已读 |
+| POST | `/maintenance/run` | 立即执行一次保留期清理，返回各表删除数 |
+
+> 通知来源：`run_failed` / `run_timed_out` / `approval_required` / `report_generated` /
+> `schedule_skipped` / `schedule_failed`。配置 `REPORTIFY_NOTIFY_WEBHOOK_URL` 后同时 POST 到该地址
+> （过 SSRF 校验、5s 超时、失败只记 `delivery_error`）；Webhook 地址本身不出现在 `/config`。
+
 ---
 
 ## 6. SSE 事件契约
@@ -266,6 +280,7 @@ static/
 > 数据一律由 `static/views/*.js` 调 API 后用 `textContent` 写入，因此 CSP 可保持
 > `script-src 'self'`（无内联脚本、无 `unsafe-eval`）。定时任务视图（M8）同此模式：列表、创建、
 > 启停与「立即运行」全部经由 `/schedules` API，页面本身只含骨架与表单。
+> 顶栏通知徽标（M12）由 `/static/notify.js` 注入：30s 轮询未读数，展开最近 10 条，不新增页面。
 
 ---
 

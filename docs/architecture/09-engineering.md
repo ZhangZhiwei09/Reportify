@@ -167,7 +167,8 @@ class Settings(BaseSettings):
 - Alembic 迁移放在 `src/reportify/db/migrations`；启动不自动迁移，部署显式执行。
 - 命名约定：`ix_`、`uq_`、`fk_`、`ck_` 前缀。
 - 内置工具在启动时幂等 upsert 到 `tool_definition`。
-- 清理任务（事件/审计/快照）可挂到 `schedule` 表上由 tick 触发；MVP 先提供手动命令。
+- 清理任务（事件/审计/快照/通知）由 `MaintenanceService` 每小时执行，可按 `POST /maintenance/run` 手动触发；
+  多进程用 `pg_try_advisory_xact_lock` 互斥，保留期见 08 §9。
 - 定时任务表 `schedule` 的 tick 在 API 进程内运行，`FOR UPDATE SKIP LOCKED` 保证多实例不重复认领。
 - 备份：PostgreSQL 逻辑备份 + `workspace/` 与 `reports/` 目录。
 
@@ -270,13 +271,14 @@ Langfuse 通过 OTLP 接入属于可选验证项，不作为默认依赖。
 | M3 MCP | Hub、发现、授权、审计、Toolset 集成 | Fake Server 上完成发现/调用/拒绝/超时 |
 | M4 配置与交付 | Skills/Templates、8 个视图、Docker Compose、OTel | 本地一键启动；配置变更生效；文档与实现一致 |
 
-**进度（2026-11-28）**：M0–M11 已实现（376 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
+**进度（2026-11-29）**：M0–M12 已实现（388 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
 M5 补齐了 07 契约的最后三处（审批、Workspace API 与审计、`/config`）；M6 补齐 Analysis Engine 的
 5 个 `builtin_analysis` 工具；M7 用**单文件 ECharts 渲染器**替换了占位报告（内联 ECharts 5.5.0）；
 M8 增加 `schedule` 表、Cron 解析、进程内 tick、`/schedules` API 与无人值守运行语义；
 M9 增加报告版本链（`version` / `parent_report_id` / `schema`）与结构化 diff；
 M10 增加 `memory` 表、词面召回注入与 `/memory` API；
-M11 增加审批超时自动拒绝并续跑同一 run。
+M11 增加审批超时自动拒绝并续跑同一 run；
+M12 增加保留期清理（advisory lock）与通知（存储 + Webhook + 顶栏徽标）。
 未做：ARQ worker 与 Redis 队列、OAuth 2.1。
 `docker-compose.yml` 含 api/postgres/redis 三个服务，未包含 worker。
 

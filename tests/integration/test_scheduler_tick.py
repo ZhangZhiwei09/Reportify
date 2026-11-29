@@ -10,6 +10,7 @@ from reportify.db.models import Schedule
 from reportify.db.repositories import conversations as conversations_repo
 from reportify.db.repositories import schedules as schedules_repo
 from reportify.db.repositories import tasks as tasks_repo
+from reportify.modules.notifications.service import NotificationService
 from reportify.modules.runtime.schemas import RunRequest
 from reportify.modules.scheduler.service import SchedulerService
 
@@ -137,9 +138,11 @@ async def test_tick_records_a_busy_conversation(session_factory) -> None:
     schedule, _ = await _seed(
         session_factory, next_run_at=NOW - timedelta(minutes=1)
     )
+    notifications = NotificationService(session_factory)
     service = SchedulerService(
         session_factory,
         FakeRuntime(session_factory, busy=True),
+        notifications=notifications,
     )
 
     assert await service.tick(now=NOW) == []
@@ -148,6 +151,13 @@ async def test_tick_records_a_busy_conversation(session_factory) -> None:
     assert reloaded.last_error["code"] == "conversation_busy"
     # Advanced anyway: a busy conversation must not hold the window forever.
     assert reloaded.next_run_at == datetime(2030, 1, 1, 11, 0, tzinfo=UTC)
+
+    items = [
+        item
+        for item in await notifications.list()
+        if item.payload.get("schedule_id") == str(schedule.id)
+    ]
+    assert [item.kind for item in items] == ["schedule_skipped"]
 
 
 async def test_tick_disables_a_never_firing_expression(session_factory) -> None:

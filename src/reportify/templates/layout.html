@@ -23,7 +23,10 @@
     <div class="content">
       <header class="topbar">
         <h1>{{ title }}</h1>
-        <span id="app-status" class="status" aria-live="polite"></span>
+        <div class="topbar-right">
+          <span id="notify"></span>
+          <span id="app-status" class="status" aria-live="polite"></span>
+        </div>
       </header>
       <div id="app-toast" class="toast" role="status" hidden></div>
       <main class="page">
@@ -33,6 +36,7 @@
   </div>
   <script src="/static/api.js"></script>
   <script src="/static/stream.js"></script>
+  <script src="/static/notify.js"></script>
   <script src="/static/views/{{ active }}.js"></script>
 </body>
 </html>

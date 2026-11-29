@@ -62,8 +62,8 @@ def prepared_database():
                         "TRUNCATE conversation, analysis_task, task_run, run_event, "
                         "message, tool_call_audit, report_ref, tool_definition, "
                         "tool_grant, dataset_snapshot, table_metadata, column_metadata, "
-                        "data_source, secret, workspace_audit, schedule, memory "
-                        "RESTART IDENTITY CASCADE"
+                        "data_source, secret, workspace_audit, schedule, memory, "
+                        "notification RESTART IDENTITY CASCADE"
                     )
                 )
         finally:
@@ -296,6 +296,16 @@ def fake_mcp():
     from tests.integration.fake_mcp import FakeMCPServer
 
     server = FakeMCPServer().start()
+    yield server
+    server.stop()
+
+
+@pytest.fixture
+def fake_webhook():
+    """A real HTTP endpoint that records webhook deliveries."""
+    from tests.integration.fake_webhook import FakeWebhook
+
+    server = FakeWebhook().start()
     yield server
     server.stop()
 

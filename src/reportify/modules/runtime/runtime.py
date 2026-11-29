@@ -44,6 +44,7 @@ from reportify.modules.connectors.base import ConnectorRegistry
 from reportify.modules.connectors.metadata import MetadataService
 from reportify.modules.connectors.profiling import ProfilingService
 from reportify.modules.mcp.runtime import MCPRuntime, MCPToolsetBundle
+from reportify.modules.notifications.service import NotificationService
 from reportify.modules.reports.service import ReportService
 from reportify.modules.runtime.context import ContextAssembler
 from reportify.modules.runtime.schemas import (
@@ -97,6 +98,7 @@ class AgentRuntime:
         events: EventPublisher,
         agent: Agent[RuntimeDeps, str] | None,
         mcp: MCPRuntime | None = None,
+        notifications: NotificationService | None = None,
     ) -> None:
         self._settings = settings
         self._session_factory = session_factory
@@ -110,6 +112,7 @@ class AgentRuntime:
         self._events = events
         self._agent = agent
         self._mcp = mcp
+        self._notifications = notifications
         self._semaphore = asyncio.Semaphore(max(1, settings.max_concurrent_runs))
         self._tasks: dict[UUID, asyncio.Task[None]] = {}
         self._outcomes: dict[UUID, RunOutcome] = {}
@@ -656,6 +659,14 @@ class AgentRuntime:
             run_id=run_id,
         )
         self._start_approval_timer(run_id)
+        await self._notify_run(
+            run_id,
+            kind="approval_required",
+            level="warning",
+            title="等待审批：" + ", ".join(item["tool_name"] for item in approvals),
+            body=f"{len(approvals)} 个工具调用等待决策",
+            payload={"approval_ids": [item["approval_id"] for item in approvals]},
+        )
         return RunOutcome(run_id=run_id, status="waiting_approval", usage=usage)
 
     # ---------------------------------------------------------- approval expiry
@@ -814,6 +825,14 @@ class AgentRuntime:
             "error",
             {"code": code, "detail": detail, "status": status},
         )
+        await self._notify_run(
+            run_id,
+            kind="run_timed_out" if status == "timed_out" else "run_failed",
+            level="error",
+            title="运行超时" if status == "timed_out" else "运行失败",
+            body=f"{code}: {detail}",
+            payload={"code": code, "status": status},
+        )
         return RunOutcome(run_id=run_id, status=status, error=error)
 
     async def _mark_task(
@@ -861,6 +880,39 @@ class AgentRuntime:
     async def _append_message(self, conversation_id: UUID, **kwargs: Any) -> None:
         async with self._session_factory() as session:
             await conversations_repo.append_message(session, conversation_id, **kwargs)
+
+    async def _notify_run(
+        self,
+        run_id: UUID,
+        *,
+        kind: str,
+        level: str,
+        title: str,
+        body: str,
+        payload: dict[str, Any] | None = None,
+    ) -> None:
+        """Record a notification; never let it change the run outcome (M12)."""
+        if self._notifications is None:
+            return
+        try:
+            async with self._session_factory() as session:
+                run = await tasks_repo.get_run(session, run_id)
+            if run is None:
+                return
+            await self._notifications.notify(
+                kind=kind,
+                level=level,
+                title=title,
+                body=body,
+                task_id=run.task_id,
+                run_id=run_id,
+                payload=payload or {},
+            )
+        except Exception:  # noqa: BLE001 - notifications are best-effort
+            logger.exception(
+                "failed to record notification",
+                extra={"run_id": str(run_id)},
+            )
 
     async def _write_audit(self, **kwargs: Any) -> None:
         async with self._session_factory() as session:
