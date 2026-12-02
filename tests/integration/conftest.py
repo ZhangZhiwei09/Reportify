@@ -311,6 +311,32 @@ def fake_webhook():
 
 
 @pytest.fixture
+def oauth_pair():
+    """A fake authorization server plus a Bearer-protected MCP server."""
+    from tests.integration.fake_mcp import FakeMCPServer
+    from tests.integration.fake_oauth import FakeOAuthServer
+
+    pairs: list[tuple[FakeOAuthServer, FakeMCPServer]] = []
+
+    def _factory(*, expires_in: int = 3600, authorization_server: str | None = None):
+        oauth = FakeOAuthServer(
+            expires_in=expires_in,
+            authorization_server=authorization_server,
+        ).start()
+        mcp = FakeMCPServer(
+            token_checker=oauth.access_tokens.__contains__,
+            oauth_authorization_server=oauth.advertised_server,
+        ).start()
+        pairs.append((oauth, mcp))
+        return oauth, mcp
+
+    yield _factory
+    for oauth, mcp in pairs:
+        mcp.stop()
+        oauth.stop()
+
+
+@pytest.fixture
 def mcp_hub(session_factory, secret_service: SecretService):
     from reportify.modules.mcp.hub import MCPHub
 

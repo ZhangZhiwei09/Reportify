@@ -22,6 +22,7 @@ from reportify.modules.mcp.client import (
     MCPServerSpec,
     PydanticAIMCPClient,
 )
+from reportify.modules.mcp.oauth import MCPOAuthService, OAuthError
 from reportify.modules.mcp.schemas import (
     DiscoveryResult,
     GrantRequest,
@@ -45,6 +46,7 @@ class MCPHub:
         connect_timeout: float = 30.0,
         read_timeout: float = 60.0,
         client: MCPClientFactory | None = None,
+        oauth: MCPOAuthService | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._secret_service = secret_service
@@ -52,6 +54,7 @@ class MCPHub:
         self._connect_timeout = connect_timeout
         self._read_timeout = read_timeout
         self._client: MCPClientFactory = client or PydanticAIMCPClient()
+        self._oauth = oauth
 
     # ------------------------------------------------------------------ CRUD
 
@@ -173,14 +176,13 @@ class MCPHub:
     # --------------------------------------------------------- test/discover
 
     async def test(self, server_id: UUID) -> MCPTestResult:
-        async with self._session_factory() as session:
-            server = await mcp_repo.get_server(session, server_id)
-            if server is None:
-                raise NotFound(f"mcp server not found: {server_id}")
-            spec = await self._spec(session, server)
-            session_factory = self._session_factory
-
+        session_factory = self._session_factory
         try:
+            async with self._session_factory() as session:
+                server = await mcp_repo.get_server(session, server_id)
+                if server is None:
+                    raise NotFound(f"mcp server not found: {server_id}")
+                spec = await self._spec(session, server)
             discovery = await self._client.discover(
                 spec,
                 allow_loopback=self._allow_loopback,
@@ -213,15 +215,14 @@ class MCPHub:
         )
 
     async def discover(self, server_id: UUID) -> DiscoveryResult:
-        async with self._session_factory() as session:
-            server = await mcp_repo.get_server(session, server_id)
-            if server is None:
-                raise NotFound(f"mcp server not found: {server_id}")
-            spec = await self._spec(session, server)
-            slug = server.slug
-            session_factory = self._session_factory
-
+        session_factory = self._session_factory
         try:
+            async with self._session_factory() as session:
+                server = await mcp_repo.get_server(session, server_id)
+                if server is None:
+                    raise NotFound(f"mcp server not found: {server_id}")
+                spec = await self._spec(session, server)
+                slug = server.slug
             discovery = await self._client.discover(
                 spec,
                 allow_loopback=self._allow_loopback,
@@ -398,6 +399,13 @@ class MCPHub:
                 secret.nonce,
                 secret.key_version,
             )
+        elif server.auth_type == "oauth":
+            if self._oauth is None:
+                raise MCPConnectionError("oauth support is not configured")
+            try:
+                token = await self._oauth.access_token(server.id)
+            except OAuthError as exc:
+                raise MCPConnectionError(f"oauth: {exc.detail}") from exc
         options = server.options or {}
         return MCPServerSpec(
             url=server.url or "",

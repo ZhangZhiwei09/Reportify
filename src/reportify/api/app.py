@@ -19,6 +19,7 @@ from reportify.api.middleware import SecurityHeadersMiddleware
 from reportify.api.routes.conversations import router as conversations_router
 from reportify.api.routes.data_sources import router as data_sources_router
 from reportify.api.routes.maintenance import router as maintenance_router
+from reportify.api.routes.mcp import oauth_router as mcp_oauth_router
 from reportify.api.routes.mcp import router as mcp_router
 from reportify.api.routes.memory import router as memory_router
 from reportify.api.routes.notifications import router as notifications_router
@@ -121,6 +122,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.mcp_hub = services.mcp_hub
     app.state.mcp_runtime = services.mcp_runtime
+    app.state.mcp_oauth = services.mcp_oauth
     app.state.skill_service = SkillService(services.workspace_loader)
     app.state.template_service = ReportTemplateService(services.workspace_loader)
     app.state.workspace_service = WorkspaceService(
@@ -187,6 +189,7 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None) 
     app.include_router(schedules_router)
     app.include_router(reports_router)
     app.include_router(mcp_router)
+    app.include_router(mcp_oauth_router)
     app.include_router(memory_router)
     app.include_router(notifications_router)
     app.include_router(maintenance_router)

@@ -89,9 +89,9 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：用户�
 
 ## 6. 范围声明
 
-**已实现（M0–M14）**：Data Connector、MCP Hub、MCP Client Runtime、Tool Registry、Agent Workspace、Skills、Report Template、Agent Runtime、Conversation / Analysis Task、Analysis Engine、Report Renderer、Report Revision、Scheduler、Memory、Cleanup & Notifications、ARQ Worker & Queue、Context Compression，以及数据模型与工程方案。
+**已实现（M0–M15）**：Data Connector、MCP Hub、MCP Client Runtime（含 OAuth 2.1）、Tool Registry、Agent Workspace、Skills、Report Template、Agent Runtime、Conversation / Analysis Task、Analysis Engine、Report Renderer、Report Revision、Scheduler、Memory、Cleanup & Notifications、ARQ Worker & Queue、Context Compression，以及数据模型与工程方案。
 
-**仅接口 / 未做**：OAuth 2.1。
+**未做**：跨进程审批续跑/取消、OAuth 私有客户端与设备码流程。
 
 **明确不做**：多租户、RBAC、微服务、React 前端、LLM 直接生成 HTML/SQL/JS、脚本沙箱。
 

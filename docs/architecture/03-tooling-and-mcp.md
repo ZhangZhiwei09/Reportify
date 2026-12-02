@@ -200,7 +200,8 @@ sequenceDiagram
 | stdio | 禁用 | 需命令白名单、环境隔离、沙箱后才可考虑 |
 | 无认证 | 支持 | 仅限本地/可信网络 |
 | Bearer Token | 支持 | 存入 `secret` |
-| OAuth 2.1 | 后续 | 依赖实际 SDK 能力；发现链路的 URL 必须做 SSRF 校验 |
+| OAuth 2.1 | **已实现（M15）** | 受保护资源发现 + 动态注册 + 授权码 PKCE；token 存 `secret`，自动刷新 |
+| 客户端凭据 / 设备码 | 不做 | 本地单用户场景不需要 |
 
 ---
 
@@ -330,6 +331,14 @@ sequenceDiagram
 - 统一存 `secret` 表，AES-GCM 加密；密钥来自环境变量，支持轮换。
 - API/日志/审计只出现 `secret_id`，不出现明文。
 - OAuth token bundle 视为一个 secret；刷新在连接层完成。
+
+> 实现注记（2026-12-02，M15）：`auth_type=oauth` 的 Server 通过
+> `POST /api/v1/mcp/servers/{id}/oauth/start` 得到授权 URL（PKCE S256），浏览器完成同意后回到
+> `GET /api/v1/mcp/oauth/callback`；state 是 HMAC 签名并同时放在 HttpOnly Cookie 与 query 中，二者必须一致且 10 分钟内有效。
+> 发现顺序：`/.well-known/oauth-protected-resource` → `oauth-authorization-server`（回退 `openid-configuration`）→
+> 动态注册 public client。发现、注册、token 的每个 URL 都在请求前过 SSRF 校验且不跟随重定向。
+> token bundle（access/refresh/expires_at/endpoints/client_id）加密存 `secret`；`test`/`discover`/run 取 token 时
+> 距过期 ≤60s 自动刷新。管理台暂不提供授权按钮，用 API 触发。
 
 ### 11.2 SSRF
 

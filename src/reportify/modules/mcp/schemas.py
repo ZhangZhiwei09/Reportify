@@ -6,9 +6,16 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 
-AuthType = Literal["none", "bearer"]
+AuthType = Literal["none", "bearer", "oauth"]
 RiskLevel = Literal["read", "write", "destructive"]
 
 
@@ -34,6 +41,12 @@ class MCPServerCreate(BaseModel):
             if key.lower() in {"authorization", "cookie", "proxy-authorization"}:
                 raise ValueError("credentials must be supplied via token, not headers")
         return headers
+
+    @model_validator(mode="after")
+    def _oauth_has_no_static_token(self) -> MCPServerCreate:
+        if self.auth_type == "oauth" and self.token is not None:
+            raise ValueError("oauth servers must not include a static token")
+        return self
 
 
 class MCPServerUpdate(BaseModel):
@@ -74,6 +87,13 @@ class MCPTestResult(BaseModel):
     server_info: dict[str, Any] = Field(default_factory=dict)
     protocol_version: str | None = None
     error: str | None = None
+
+
+class OAuthStart(BaseModel):
+    """Where to send the browser for consent (M15)."""
+
+    authorization_url: str
+    redirect_uri: str
 
 
 class DiscoveryResult(BaseModel):

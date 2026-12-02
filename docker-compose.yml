@@ -39,6 +39,8 @@ services:
       # M13: runs execute in the worker; events fan out over Redis.
       REPORTIFY_QUEUE_ENABLED: "true"
       REPORTIFY_QUEUE_NAME: reportify
+      # M15: must be reachable by the browser for the OAuth callback.
+      REPORTIFY_PUBLIC_BASE_URL: ${REPORTIFY_PUBLIC_BASE_URL:-http://127.0.0.1:8000}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

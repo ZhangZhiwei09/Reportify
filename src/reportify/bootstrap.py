@@ -19,6 +19,7 @@ from reportify.modules.connectors.metadata import MetadataService
 from reportify.modules.connectors.profiling import ProfilingService
 from reportify.modules.maintenance.service import MaintenanceService, RetentionPolicy
 from reportify.modules.mcp.hub import MCPHub
+from reportify.modules.mcp.oauth import MCPOAuthService
 from reportify.modules.mcp.runtime import MCPRuntime
 from reportify.modules.memory.service import MemoryService
 from reportify.modules.notifications.service import NotificationService
@@ -52,6 +53,7 @@ class Services:
     profiling_service: ProfilingService
     mcp_hub: MCPHub
     mcp_runtime: MCPRuntime
+    mcp_oauth: MCPOAuthService
     runtime: AgentRuntime
 
 
@@ -112,12 +114,20 @@ async def build_services(
 
     resolved_model = model if model is not None else build_model(settings)
     agent = build_agent(resolved_model, settings) if resolved_model is not None else None
+    mcp_oauth = MCPOAuthService(
+        session_factory,
+        secret_service,
+        state_key=settings.secret_key.get_secret_value(),
+        allow_loopback=settings.allow_loopback,
+        timeout=settings.mcp_connect_timeout_seconds,
+    )
     mcp_hub = MCPHub(
         session_factory,
         secret_service,
         allow_loopback=settings.allow_loopback,
         connect_timeout=settings.mcp_connect_timeout_seconds,
         read_timeout=settings.mcp_read_timeout_seconds,
+        oauth=mcp_oauth,
     )
     mcp_runtime = MCPRuntime(
         session_factory,
@@ -126,6 +136,7 @@ async def build_services(
         connect_timeout=settings.mcp_connect_timeout_seconds,
         read_timeout=settings.mcp_read_timeout_seconds,
         probe_timeout=settings.mcp_probe_timeout_seconds,
+        oauth=mcp_oauth,
     )
     runtime = AgentRuntime(
         settings=settings,
@@ -162,6 +173,7 @@ async def build_services(
         profiling_service=profiling_service,
         mcp_hub=mcp_hub,
         mcp_runtime=mcp_runtime,
+        mcp_oauth=mcp_oauth,
         runtime=runtime,
     )
 

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -59,6 +60,12 @@ class MCPServer(Base, TimestampMixin):
     secret_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("secret.id", ondelete="RESTRICT"),
         nullable=True,
+    )
+    oauth_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
     )
     headers: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     options: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)

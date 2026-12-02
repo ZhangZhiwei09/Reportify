@@ -151,6 +151,11 @@
 | PUT | `/mcp/tools/{tool_id}/grant` | 设置授权与风险等级 |
 | DELETE | `/mcp/tools/{tool_id}/grant` | 撤销授权 |
 | GET | `/mcp/audits` | 调用审计（按 Server/工具/状态过滤） |
+| POST | `/mcp/servers/{id}/oauth/start` | 启动 OAuth 授权，返回同意 URL（同时设置签名 state Cookie） |
+| GET | `/mcp/oauth/callback` | 浏览器回调：校验 state → 交换 token → 303 回 `/mcp`（**不需要 Bearer**） |
+
+> `oauth/callback` 是唯一绕过 `require_auth` 的 API 路由：浏览器跳转带不了 Bearer。
+> 它以 HMAC 签名 state + HttpOnly SameSite=Lax Cookie 作为授权证明，10 分钟过期。
 
 ### 5.4 Workspace / Skills / Templates
 

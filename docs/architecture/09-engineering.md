@@ -274,7 +274,7 @@ Langfuse 通过 OTLP 接入属于可选验证项，不作为默认依赖。
 | M3 MCP | Hub、发现、授权、审计、Toolset 集成 | Fake Server 上完成发现/调用/拒绝/超时 |
 | M4 配置与交付 | Skills/Templates、8 个视图、Docker Compose、OTel | 本地一键启动；配置变更生效；文档与实现一致 |
 
-**进度（2026-12-02）**：M0–M14 已实现（402 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
+**进度（2026-12-02）**：M0–M15 已实现（412 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
 M5 补齐了 07 契约的最后三处（审批、Workspace API 与审计、`/config`）；M6 补齐 Analysis Engine 的
 5 个 `builtin_analysis` 工具；M7 用**单文件 ECharts 渲染器**替换了占位报告（内联 ECharts 5.5.0）；
 M8 增加 `schedule` 表、Cron 解析、进程内 tick、`/schedules` API 与无人值守运行语义；
@@ -283,8 +283,9 @@ M10 增加 `memory` 表、词面召回注入与 `/memory` API；
 M11 增加审批超时自动拒绝并续跑同一 run；
 M12 增加保留期清理（advisory lock）与通知（存储 + Webhook + 顶栏徽标）；
 M13 增加 `bootstrap` 统一装配、ARQ worker（`run_task`）、Redis 事件 fan-out 与 Compose worker；
-M14 增加历史字符预算与确定性摘要压缩。
-未做：OAuth 2.1；跨进程的审批续跑与取消（M13 已记录限制）。
+M14 增加历史字符预算与确定性摘要压缩；
+M15 增加 MCP OAuth 2.1（发现、动态注册、PKCE、token 加密存储与刷新）。
+未做：跨进程的审批续跑与取消（M13 已记录限制）；OAuth 仅支持 public client + 动态注册。
 `docker-compose.yml` 含 api/worker/postgres/redis 四个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。

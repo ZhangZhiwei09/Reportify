@@ -16,6 +16,7 @@ from reportify.modules.connectors.profiling import ProfilingService
 from reportify.modules.conversation.service import ConversationService
 from reportify.modules.maintenance.service import MaintenanceService
 from reportify.modules.mcp.hub import MCPHub
+from reportify.modules.mcp.oauth import MCPOAuthService
 from reportify.modules.mcp.runtime import MCPRuntime
 from reportify.modules.memory.service import MemoryService
 from reportify.modules.notifications.service import NotificationService
@@ -103,6 +104,10 @@ def get_mcp_hub(request: Request) -> MCPHub:
 
 def get_mcp_runtime(request: Request) -> MCPRuntime:
     return request.app.state.mcp_runtime
+
+
+def get_mcp_oauth(request: Request) -> MCPOAuthService:
+    return request.app.state.mcp_oauth
 
 
 def get_skill_service(request: Request) -> SkillService:

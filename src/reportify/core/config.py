@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     mcp_connect_timeout_seconds: float = 30.0
     mcp_read_timeout_seconds: float = 60.0
     mcp_probe_timeout_seconds: float = 5.0
+    # OAuth 2.1 callback base (M15); must be reachable from the browser.
+    public_base_url: str = "http://127.0.0.1:8000"
 
     # Scheduler (M8). The tick loop claims due rows with SKIP LOCKED, so it is
     # safe to leave enabled on every instance; tests switch it off to stay

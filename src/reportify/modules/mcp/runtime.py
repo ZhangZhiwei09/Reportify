@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from reportify.db.models import MCPServer, Secret
 from reportify.db.repositories import mcp as mcp_repo
-from reportify.modules.mcp.client import MCPServerSpec
+from reportify.modules.mcp.client import MCPConnectionError, MCPServerSpec
+from reportify.modules.mcp.oauth import MCPOAuthService, OAuthError
 from reportify.modules.security.secrets import SecretService
 from reportify.modules.tools.naming import mcp_prefix, sanitize_segment
 from reportify.modules.tools.schemas import ToolSpec
@@ -45,6 +46,7 @@ class MCPRuntime:
         connect_timeout: float = 30.0,
         read_timeout: float = 60.0,
         probe_timeout: float = PROBE_TIMEOUT_SECONDS,
+        oauth: MCPOAuthService | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._secret_service = secret_service
@@ -52,6 +54,7 @@ class MCPRuntime:
         self._connect_timeout = connect_timeout
         self._read_timeout = read_timeout
         self._probe_timeout = probe_timeout
+        self._oauth = oauth
 
     async def toolsets(self, specs: list[ToolSpec]) -> MCPToolsetBundle:
         """Build toolsets for every server that has authorized tools in ``specs``."""
@@ -75,7 +78,15 @@ class MCPRuntime:
                 if server is None or not server.enabled or server.status == "error":
                     bundle.skipped.append(slug)
                     continue
-                spec = await self._spec(session, server)
+                try:
+                    spec = await self._spec(session, server)
+                except MCPConnectionError as exc:
+                    bundle.skipped.append(slug)
+                    logger.warning(
+                        "mcp server credential unavailable",
+                        extra={"mcp_slug": slug, "reason": str(exc)[:200]},
+                    )
+                    continue
                 toolset = self._build(server.slug, spec, allowed, raw_by_slug[slug])
                 if await self._reachable(spec):
                     bundle.toolsets.append(toolset)
@@ -147,9 +158,15 @@ class MCPRuntime:
                     secret.nonce,
                     secret.key_version,
                 )
+        elif server.auth_type == "oauth":
+            if self._oauth is None:
+                raise MCPConnectionError("oauth support is not configured")
+            try:
+                token = await self._oauth.access_token(server.id)
+            except OAuthError as exc:
+                raise MCPConnectionError(f"oauth: {exc.detail}") from exc
         options = server.options or {}
-        return MCPServerSpec(
-            url=server.url or "",
+        return MCPServerSpec(            url=server.url or "",
             headers=dict(server.headers or {}),
             bearer_token=token,
             connect_timeout=self._connect_timeout,

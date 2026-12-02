@@ -23,16 +23,64 @@ def free_port() -> int:
 
 
 class FakeMCPServer:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        required_token: str | None = None,
+        token_checker: Callable[[str], bool] | None = None,
+        oauth_authorization_server: str | None = None,
+    ) -> None:
         self.server = MCPServer("reportify-fake")
         self.calls: list[str] = []
+        self.required_token = required_token
+        self.token_checker = token_checker
         self._register_defaults()
         self.app = self.server.streamable_http_app()
+        if required_token is not None or token_checker is not None:
+            from starlette.middleware.base import BaseHTTPMiddleware
+
+            self.app.add_middleware(BaseHTTPMiddleware, dispatch=self._require_bearer)
+        if oauth_authorization_server is not None:
+            self.app.add_route(
+                "/.well-known/oauth-protected-resource",
+                self._protected_resource(oauth_authorization_server),
+            )
         self.port = free_port()
         self._uvicorn = uvicorn.Server(
             uvicorn.Config(self.app, host="127.0.0.1", port=self.port, log_level="error")
         )
         self._thread: threading.Thread | None = None
+
+    def _protected_resource(self, authorization_server: str):
+        from starlette.responses import JSONResponse
+
+        async def endpoint(request) -> JSONResponse:  # noqa: ANN001
+            return JSONResponse(
+                {
+                    "resource": self.url,
+                    "authorization_servers": [authorization_server],
+                    "scopes_supported": ["mcp"],
+                }
+            )
+
+        return endpoint
+
+    def _token_ok(self, header: str | None) -> bool:
+        if not header or not header.startswith("Bearer "):
+            return False
+        token = header.removeprefix("Bearer ").strip()
+        if self.required_token is not None and token == self.required_token:
+            return True
+        return bool(self.token_checker and self.token_checker(token))
+
+    async def _require_bearer(self, request, call_next):  # noqa: ANN001
+        if request.url.path.startswith("/.well-known/"):
+            return await call_next(request)
+        if not self._token_ok(request.headers.get("authorization")):
+            from starlette.responses import JSONResponse
+
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        return await call_next(request)
 
     # ------------------------------------------------------------- lifecycle
 
