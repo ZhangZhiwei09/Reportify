@@ -83,6 +83,15 @@
     }
   }
 
+  async function authorize(server) {
+    try {
+      const started = await RF.post("/mcp/servers/" + server.id + "/oauth/start");
+      window.location.href = started.authorization_url;
+    } catch (error) {
+      RF.toast("发起授权失败：" + error.message, "error");
+    }
+  }
+
   function renderServer(server) {
     const item = RF.el("li", undefined, "list-item selectable");
     const label = RF.el("span");
@@ -96,6 +105,15 @@
     item.appendChild(label);
 
     const actions = RF.el("span");
+    if (server.auth_type === "oauth") {
+      const connect = RF.el("button", "授权", "btn primary");
+      connect.addEventListener("click", function (event) {
+        event.stopPropagation();
+        authorize(server);
+      });
+      actions.appendChild(connect);
+      actions.appendChild(document.createTextNode(" "));
+    }
     const test = RF.el("button", "测试", "btn");
     test.addEventListener("click", function (event) {
       event.stopPropagation();
@@ -176,5 +194,17 @@
 
   document.getElementById("refresh").addEventListener("click", loadServers);
   document.getElementById("load-audits").addEventListener("click", loadAudits);
+
+  const params = new URLSearchParams(window.location.search);
+  const oauthState = params.get("oauth");
+  if (oauthState === "connected") {
+    RF.toast("OAuth 授权完成，可以测试连接了");
+  } else if (oauthState === "error") {
+    RF.toast("OAuth 授权失败，请查看服务端日志或重试", "error");
+  }
+  if (oauthState) {
+    window.history.replaceState({}, "", window.location.pathname);
+  }
+
   loadServers();
 })();

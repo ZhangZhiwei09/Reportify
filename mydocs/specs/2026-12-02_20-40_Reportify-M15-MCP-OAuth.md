@@ -14,7 +14,7 @@
 | Status | `IMPLEMENTED`（等待用户验收） |
 | Approval | 用户指令「继续」（2026-12-02） |
 | 任务单元 | 受保护资源元数据发现、动态客户端注册、授权码 + PKCE、token 加密存储与刷新、401 语义 |
-| 不包含 | 设备码流程、客户端凭据流程、多租户 token 隔离、管理台 OAuth 按钮（本期只提供 API） |
+| 不包含 | 设备码流程、客户端凭据流程、多租户 token 隔离、按用户区分 token |
 
 **Done Contract**：`auth_type=oauth` 的 MCP Server 可通过 API 完成一次浏览器授权，token 加密存入 `secret`；
 `test`/`discover`/run 自动携带并刷新 access token；每个发现 URL 都过 SSRF 校验；`ruff`/`pytest` 全绿。
@@ -45,7 +45,7 @@
 
 **In**：迁移 `0011`、`oauth_metadata` 字段、`modules/mcp/oauth.py`、Hub/Runtime 接线、两个路由、Fake 授权服务器测试、文档回写。
 
-**Out**：设备码、客户端凭据、token 轮换策略、按用户区分 token、管理台授权按钮、OIDC id_token 校验。
+**Out**：设备码、客户端凭据、token 轮换策略、按用户区分 token、OIDC id_token 校验。
 
 ---
 
@@ -70,7 +70,7 @@
 | Q4 | 刷新时机 | 每次取 token 时检查 `expires_at - 60s`，需要即刷新并回写 |
 | Q5 | 401 处理 | 不自动重试；刷新失败即 `status=error`，提示重新授权 |
 | Q6 | 回调鉴权 | 不需要 Bearer（浏览器跳转无法带 header），以签名 state + HttpOnly Cookie 保护 |
-| Q7 | 管理台 | 本期只提供 API；UI 按钮留待后续 |
+| Q7 | 管理台 | `/mcp` 视图提供「授权」按钮（浏览器完成 start → 同意 → 回调），失败以 toast 提示 |
 
 ---
 
@@ -188,7 +188,7 @@ async def discover(url: str, *, allow_loopback: bool, timeout: float) -> OAuthDi
 | Fake MCP 鉴权 | 计划 `app.middleware` | 改 `add_middleware(BaseHTTPMiddleware)` | `streamable_http_app()` 返回 Starlette（无 `middleware` 装饰器） |
 | 测试重定向 | 计划直接 GET | 全部 `follow_redirects=False` | TestClient 默认跟随 303，会把断言变成最终页面 200 |
 | 私有客户端 | 计划不做 | 同，仅动态注册 public client | 无配置载体存放 client_secret（options 会回显） |
-| 管理台按钮 | 计划不做 | 同（API 触发） | 保持 8 视图契约 |
+| 管理台按钮 | 计划不做 | **新增**「授权」按钮 + 回调 toast | 无按钮时 state Cookie 由 curl 持有，浏览器回调必然失败；按钮让同一浏览器完成整个流程 |
 
 ## 11. Review Verdict
 
@@ -201,7 +201,7 @@ async def discover(url: str, *, allow_loopback: bool, timeout: float) -> OAuthDi
 | Axis-3 | 安全 | PASS | SSRF 全链路；不跟随重定向；token 加密；state 签名+过期+双值一致；无明文回显 |
 | Axis-3 | 正确性 | PASS | 412 项测试；真实 AS 端到端；刷新与失败路径均实测 |
 | Axis-3 | 可维护性 | PASS | 协议逻辑集中在 `oauth.py`；Hub/Runtime 只各改一处 `_spec` |
-| Axis-3 | 未覆盖项 | PARTIAL | 仅 public client + 动态注册；无设备码/私有客户端；管理台无按钮；token 轮换未做 |
+| Axis-3 | 未覆盖项 | PARTIAL | 仅 public client + 动态注册；无设备码/私有客户端；token 轮换未做 |
 
 **Overall Verdict：PASS（附已知限制）**。Reportify 可以连接需要 OAuth 的远程 MCP Server（如 GitHub 类托管服务）。
 

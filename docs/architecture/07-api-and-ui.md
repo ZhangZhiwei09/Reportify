@@ -261,7 +261,7 @@ data: {"tool_call_id":"...","status":"succeeded","duration_ms":820,"summary":"..
 
 | 视图 | 关键内容 |
 | --- | --- |
-| MCP Servers | Server 列表、添加/编辑、测试、工具列表、逐工具授权、审计入口 |
+| MCP Servers | Server 列表、添加/编辑、测试、工具列表、逐工具授权、OAuth 授权按钮、审计入口 |
 | Skills | 索引、详情、校验、重新加载、引用工具提示 |
 | Report Templates | 索引、详情、校验、重新加载、允许的 block 类型 |
 
