@@ -54,7 +54,18 @@ class ContextBundle:
     skill_index: list[SkillMeta] = field(default_factory=list)
     template_summary: str | None = None
     memory_used: list[MemoryItem] = field(default_factory=list)
+    history_messages: int = 0
+    history_compressed: bool = False
     warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class HistoryDigest:
+    """What was dropped when history exceeded its character budget (M14)."""
+
+    dropped_messages: int
+    dropped_chars: int
+    text: str
 
 
 @dataclass(frozen=True)
@@ -62,6 +73,65 @@ class _Section:
     key: str
     text: str
     droppable: bool
+
+
+def _message_text(message: ModelMessage) -> str:
+    chunks: list[str] = []
+    for part in getattr(message, "parts", ()):
+        content = getattr(part, "content", None)
+        if isinstance(content, str):
+            chunks.append(content)
+    return "\n".join(chunks)
+
+
+def _role_label(message: ModelMessage) -> str:
+    return "用户" if isinstance(message, ModelRequest) else "助手"
+
+
+def compress_history(
+    messages: list[ModelMessage],
+    *,
+    budget: int,
+    keep_recent: int,
+    digest_chars: int,
+    per_message_chars: int = 160,
+) -> tuple[list[ModelMessage], HistoryDigest | None]:
+    """Keep the newest turns and summarise the older ones (M14).
+
+    Deterministic and lossy on purpose: no extra model call, no invented facts.
+    The digest is a bounded list of role + text prefixes.
+    """
+    if budget <= 0 or not messages:
+        return messages, None
+    total = sum(len(_message_text(message)) for message in messages)
+    if total <= budget:
+        return messages, None
+
+    keep = max(1, min(keep_recent, len(messages)))
+    dropped = messages[:-keep]
+    kept = messages[-keep:]
+    if not dropped:
+        return kept, None
+
+    lines: list[str] = []
+    used = 0
+    for message in reversed(dropped):
+        text = " ".join(_message_text(message).split())
+        if not text:
+            continue
+        line = f"- [{_role_label(message)}] {text[:per_message_chars]}"
+        if used + len(line) + 1 > digest_chars:
+            break
+        lines.append(line)
+        used += len(line) + 1
+    lines.reverse()
+
+    kept_chars = sum(len(_message_text(message)) for message in kept)
+    return kept, HistoryDigest(
+        dropped_messages=len(dropped),
+        dropped_chars=max(0, total - kept_chars),
+        text="\n".join(lines),
+    )
 
 
 class ContextAssembler:
@@ -72,6 +142,9 @@ class ContextAssembler:
         char_budget: int = 28_000,
         history_message_limit: int = 40,
         max_message_chars: int = 8_000,
+        history_char_budget: int = 48_000,
+        history_keep_recent: int = 8,
+        history_digest_chars: int = 2_000,
         memory: MemoryService | None = None,
         memory_limit: int = 5,
     ) -> None:
@@ -79,6 +152,9 @@ class ContextAssembler:
         self._char_budget = char_budget
         self._history_message_limit = history_message_limit
         self._max_message_chars = max_message_chars
+        self._history_char_budget = history_char_budget
+        self._history_keep_recent = history_keep_recent
+        self._history_digest_chars = history_digest_chars
         self._memory = memory
         self._memory_limit = memory_limit
 
@@ -90,12 +166,28 @@ class ContextAssembler:
         warnings: list[str] = list(workspace.warnings)
         data_sources = await self._active_data_sources()
         memories = await self._recall(task)
-        sections = self._sections(task, workspace, data_sources, memories)
+        raw_history, fallback = await self._history(task)
+        history, digest = compress_history(
+            raw_history,
+            budget=self._history_char_budget,
+            keep_recent=self._history_keep_recent,
+            digest_chars=self._history_digest_chars,
+        )
+        sections = self._sections(
+            task,
+            workspace,
+            data_sources,
+            memories,
+            history_digest=self._digest_section(digest),
+        )
         instructions = self._fit(sections, warnings)
-        history, fallback = await self._history(task)
         if fallback:
             warnings.append(
                 "history_blob 不可用，已从 message 表重建上下文"
+            )
+        if digest is not None:
+            warnings.append(
+                f"history compressed: dropped {digest.dropped_messages} messages"
             )
         return ContextBundle(
             instructions=instructions,
@@ -103,8 +195,20 @@ class ContextAssembler:
             skill_index=list(workspace.skills),
             template_summary=self._template_summary(workspace, task),
             memory_used=memories,
+            history_messages=len(history),
+            history_compressed=digest is not None,
             warnings=warnings,
         )
+
+    @staticmethod
+    def _digest_section(digest: HistoryDigest | None) -> str | None:
+        if digest is None:
+            return None
+        header = (
+            "## 会话历史摘要（较早消息已压缩）\n"
+            f"已省略 {digest.dropped_messages} 条较早消息（约 {digest.dropped_chars} 字符）："
+        )
+        return f"{header}\n{digest.text}" if digest.text else header
 
     async def _recall(self, task: AnalysisTask) -> list[MemoryItem]:
         if self._memory is None:
@@ -129,6 +233,7 @@ class ContextAssembler:
         workspace: WorkspaceSnapshot,
         data_sources: list[DataSource],
         memories: list[MemoryItem] | None = None,
+        history_digest: str | None = None,
     ) -> list[_Section]:
         sections: list[_Section] = [
             _Section("invariants", PLATFORM_INVARIANTS, droppable=False),
@@ -161,6 +266,8 @@ class ContextAssembler:
             lines = ["## 长期记忆（用户确认过的偏好与事实）"]
             lines.extend(f"- [{item.kind}] {item.content}" for item in memories)
             sections.append(_Section("memory", "\n".join(lines), True))
+        if history_digest:
+            sections.append(_Section("history_digest", history_digest, True))
 
         task_lines = ["## 当前分析任务", f"目标：{task.goal.strip()}"]
         if task.skill_names:

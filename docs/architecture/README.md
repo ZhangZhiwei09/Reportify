@@ -76,7 +76,7 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：用户�
 
 | ID | 决策 | 结论 |
 | --- | --- | --- |
-| D-01 | 交互式执行 | FastAPI 内异步执行 + SSE；定时触发同进程 tick（D-08），ARQ 预留 |
+| D-01 | 交互式执行 | 默认 FastAPI 内异步执行 + SSE；`QUEUE_ENABLED` 时 run 交给 ARQ worker，事件经 Redis 回传 |
 | D-02 | Agent 编排 | 单 Agent + 工具循环；计划结构化记录，不强制两阶段 |
 | D-03 | 工具授权 | 过滤工具集 + 写操作审批 + 执行前二次校验 |
 | D-04 | MCP 连接 | Agent 面 per-run 懒连接；管理面短连接 |
@@ -89,9 +89,9 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：用户�
 
 ## 6. 范围声明
 
-**已实现（M0–M10）**：Data Connector、MCP Hub、MCP Client Runtime、Tool Registry、Agent Workspace、Skills、Report Template、Agent Runtime、Conversation / Analysis Task、Analysis Engine、Report Renderer、Report Revision、Scheduler、Memory，以及数据模型与工程方案。
+**已实现（M0–M14）**：Data Connector、MCP Hub、MCP Client Runtime、Tool Registry、Agent Workspace、Skills、Report Template、Agent Runtime、Conversation / Analysis Task、Analysis Engine、Report Renderer、Report Revision、Scheduler、Memory、Cleanup & Notifications、ARQ Worker & Queue、Context Compression，以及数据模型与工程方案。
 
-**仅接口 / 未做**：Context 压缩、OAuth 2.1。
+**仅接口 / 未做**：OAuth 2.1。
 
 **明确不做**：多租户、RBAC、微服务、React 前端、LLM 直接生成 HTML/SQL/JS、脚本沙箱。
 

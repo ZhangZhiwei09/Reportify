@@ -61,6 +61,7 @@ async def config(
             "run_timeout_seconds": settings.run_timeout_seconds,
             "max_concurrent_runs": settings.max_concurrent_runs,
             "max_prompt_chars": settings.max_prompt_chars,
+            "history_char_budget": settings.history_char_budget,
         },
         "mcp": {
             "allow_loopback": settings.allow_loopback,

@@ -58,7 +58,17 @@ def test_dockerignore_excludes_local_state() -> None:
 
 def test_compose_declares_the_expected_services() -> None:
     services = COMPOSE["services"]
-    assert set(services) == {"api", "postgres", "redis"}
+    assert set(services) == {"api", "worker", "postgres", "redis"}
+
+
+def test_worker_runs_the_arq_entrypoint() -> None:
+    worker = COMPOSE["services"]["worker"]
+    assert worker["command"] == [
+        "arq",
+        "reportify.workers.arq_settings.WorkerSettings",
+    ]
+    assert str(worker["environment"]["REPORTIFY_QUEUE_ENABLED"]) == "true"
+    assert worker["depends_on"]["redis"]["condition"] == "service_healthy"
 
 
 def test_api_waits_for_healthy_dependencies() -> None:

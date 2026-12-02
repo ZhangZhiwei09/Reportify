@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     max_concurrent_runs: int = 4
     instructions_char_budget: int = 28_000
     max_prompt_chars: int = 20_000
+    # Context compression (M14): history over the budget keeps the newest turns
+    # and folds the rest into a bounded digest.
+    history_char_budget: int = 48_000
+    history_keep_recent: int = 8
+    history_digest_chars: int = 2_000
 
     # MCP. ``ssrf_allow_loopback`` defaults to on outside prod so a local fake
     # server can be used; production deployments must keep it off.
@@ -70,6 +75,12 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
     scheduler_tick_seconds: float = 15.0
     scheduler_batch_size: int = 10
+
+    # Worker queue (M13). Off by default: a single local process executes runs
+    # inline. Compose turns it on so runs execute in the arq worker instead.
+    queue_enabled: bool = False
+    queue_name: str = "reportify"
+    queue_job_timeout_seconds: int = 3600
 
     # Long-term memory (M10): lexical recall, bounded per run.
     memory_enabled: bool = True

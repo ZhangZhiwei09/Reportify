@@ -106,7 +106,7 @@ Reportify/
 | MCP | 随 PydanticAI 安装的 FastMCP client | 不额外引入官方 SDK |
 | 数据 | pandas | ≤100 万行 |
 | 模板 | Jinja2 | 自动转义 |
-| 队列 | ARQ + redis（预留） | 定时触发改用 `schedule` 行锁 + 进程内 tick（01 D-08） |
+| 队列 | ARQ + redis | `QUEUE_ENABLED=true` 时 run 在 worker 执行；默认单进程内执行 |
 | 加密 | cryptography | AES-GCM |
 | HTTP | httpx2 | 与 MCP/FastMCP 栈一致 |
 | 可观测 | OpenTelemetry SDK（可选 OTLP） | Logfire 可选，不作为依赖 |
@@ -210,16 +210,19 @@ class Settings(BaseSettings):
 
 ```text
 docker compose services:
-  api       -> uvicorn reportify.main:app     # 含进程内调度 tick
-  worker    -> arq ...                        # 预留，未启用（01 D-08）
+  api       -> uvicorn reportify.main:app     # 管理台/API/SSE/调度 tick/清理
+  worker    -> arq reportify.workers.arq_settings.WorkerSettings   # 执行 queued run（M13）
   postgres  -> postgres:16
-  redis     -> redis:7
+  redis     -> redis:7                        # 队列 + 事件 fan-out
 volumes:
   reportify_pg
   reportify_redis
   ./workspace:/app/workspace
   ./reports:/app/reports
 ```
+
+> 单机本地开发可以只跑 `api`（`REPORTIFY_QUEUE_ENABLED=false`，进程内执行）；
+> Compose 中 api 与 worker 都设为 `true`，API 只建 Run 并入队。
 
 要求：
 
@@ -271,16 +274,18 @@ Langfuse 通过 OTLP 接入属于可选验证项，不作为默认依赖。
 | M3 MCP | Hub、发现、授权、审计、Toolset 集成 | Fake Server 上完成发现/调用/拒绝/超时 |
 | M4 配置与交付 | Skills/Templates、8 个视图、Docker Compose、OTel | 本地一键启动；配置变更生效；文档与实现一致 |
 
-**进度（2026-11-29）**：M0–M12 已实现（388 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
+**进度（2026-12-02）**：M0–M14 已实现（402 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
 M5 补齐了 07 契约的最后三处（审批、Workspace API 与审计、`/config`）；M6 补齐 Analysis Engine 的
 5 个 `builtin_analysis` 工具；M7 用**单文件 ECharts 渲染器**替换了占位报告（内联 ECharts 5.5.0）；
 M8 增加 `schedule` 表、Cron 解析、进程内 tick、`/schedules` API 与无人值守运行语义；
 M9 增加报告版本链（`version` / `parent_report_id` / `schema`）与结构化 diff；
 M10 增加 `memory` 表、词面召回注入与 `/memory` API；
 M11 增加审批超时自动拒绝并续跑同一 run；
-M12 增加保留期清理（advisory lock）与通知（存储 + Webhook + 顶栏徽标）。
-未做：ARQ worker 与 Redis 队列、OAuth 2.1。
-`docker-compose.yml` 含 api/postgres/redis 三个服务，未包含 worker。
+M12 增加保留期清理（advisory lock）与通知（存储 + Webhook + 顶栏徽标）；
+M13 增加 `bootstrap` 统一装配、ARQ worker（`run_task`）、Redis 事件 fan-out 与 Compose worker；
+M14 增加历史字符预算与确定性摘要压缩。
+未做：OAuth 2.1；跨进程的审批续跑与取消（M13 已记录限制）。
+`docker-compose.yml` 含 api/worker/postgres/redis 四个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。
 
@@ -294,6 +299,8 @@ cp .env.example .env
 docker compose up -d postgres redis
 uv run alembic upgrade head
 uv run uvicorn reportify.main:app --reload   # 调度 tick 随进程启动（REPORTIFY_SCHEDULER_ENABLED）
+# 可选：启用队列后，另开一个终端跑 worker
+# REPORTIFY_QUEUE_ENABLED=true uv run arq reportify.workers.arq_settings.WorkerSettings
 uv run pytest
 uv run ruff check .
 ```

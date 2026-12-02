@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -13,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic_ai.models import Model
 
-from reportify import __version__
+from reportify import __version__, bootstrap
 from reportify.api.middleware import SecurityHeadersMiddleware
 from reportify.api.routes.conversations import router as conversations_router
 from reportify.api.routes.data_sources import router as data_sources_router
@@ -31,33 +32,19 @@ from reportify.api.routes.system import router as system_router
 from reportify.api.routes.tasks import router as tasks_router
 from reportify.api.routes.workspace import router as workspace_router
 from reportify.core.config import Settings, get_settings
-from reportify.core.db import create_engine, create_session_factory
 from reportify.core.errors import ApiError
-from reportify.core.events import EventBroker, EventPublisher
+from reportify.core.events import RedisFanout
 from reportify.core.logging import configure_logging
 from reportify.core.netenv import ensure_loopback_bypasses_proxy
+from reportify.core.queue import QueueLauncher, create_queue_pool
 from reportify.core.telemetry import configure_telemetry
-from reportify.modules.connectors.base import ConnectorRegistry
 from reportify.modules.connectors.data_source_service import DataSourceService
 from reportify.modules.connectors.errors import DataLayerError
-from reportify.modules.connectors.metadata import MetadataService
-from reportify.modules.connectors.profiling import ProfilingService
 from reportify.modules.conversation.service import ConversationService
-from reportify.modules.maintenance.service import MaintenanceService, RetentionPolicy
-from reportify.modules.mcp.hub import MCPHub
-from reportify.modules.mcp.runtime import MCPRuntime
-from reportify.modules.memory.service import MemoryService
-from reportify.modules.notifications.service import NotificationService
-from reportify.modules.reports.service import ReportService
 from reportify.modules.reports.templates import ReportTemplateService
-from reportify.modules.runtime.agent_factory import build_agent, build_model
-from reportify.modules.runtime.context import ContextAssembler
-from reportify.modules.runtime.runtime import AgentRuntime
+from reportify.modules.runtime.agent_factory import build_model
 from reportify.modules.scheduler.service import SchedulerService
-from reportify.modules.security.secrets import SecretService
 from reportify.modules.skills.service import SkillService
-from reportify.modules.tools.registry import ToolRegistry
-from reportify.modules.workspace.loader import WorkspaceLoader
 from reportify.modules.workspace.service import WorkspaceService
 
 logger = logging.getLogger(__name__)
@@ -74,133 +61,90 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_telemetry(settings)
     ensure_loopback_bypasses_proxy()
 
-    engine = create_engine(settings)
-    session_factory = create_session_factory(engine)
-    secret_service = SecretService(settings.secret_key, settings.key_version)
-    connector_registry = ConnectorRegistry(session_factory, secret_service)
-    tool_registry = ToolRegistry(session_factory)
-    broker = EventBroker()
-    event_publisher = EventPublisher(session_factory, broker)
-    notification_service = NotificationService(
-        session_factory,
-        webhook_url=(
-            settings.notify_webhook_url.get_secret_value()
-            if settings.notify_webhook_url is not None
-            else None
-        ),
-        allow_loopback=settings.allow_loopback,
-        timeout_seconds=settings.notify_webhook_timeout_seconds,
-    )
-    report_service = ReportService(
-        session_factory,
-        settings.reports_dir,
-        notifications=notification_service,
-    )
-    maintenance_service = MaintenanceService(
-        session_factory,
-        RetentionPolicy(
-            run_event_days=settings.retention_run_event_days,
-            audit_days=settings.retention_audit_days,
-            workspace_audit_days=settings.retention_workspace_audit_days,
-            snapshot_days=settings.retention_snapshot_days,
-            notification_days=settings.retention_notification_days,
-        ),
-        enabled=settings.maintenance_enabled,
-        interval_seconds=settings.maintenance_interval_seconds,
-    )
-    memory_service = MemoryService(session_factory, max_items=settings.memory_max_items)
-    workspace_loader = WorkspaceLoader(settings.workspace_dir)
-    assembler = ContextAssembler(
-        session_factory,
-        char_budget=settings.instructions_char_budget,
-        memory=memory_service if settings.memory_enabled else None,
-        memory_limit=settings.memory_max_items,
-    )
+    fanout: RedisFanout | None = None
+    queue_pool: Any = None
+    redis_client: Any = None
+    launcher = None
+    if settings.queue_enabled:
+        if settings.redis_url is None:
+            raise RuntimeError(
+                "REPORTIFY_REDIS_URL is required when REPORTIFY_QUEUE_ENABLED=true"
+            )
+        import redis.asyncio as redis_async
+
+        redis_client = redis_async.from_url(
+            str(settings.redis_url),
+            decode_responses=True,
+        )
+        fanout = RedisFanout(redis_client)
+        queue_pool = await create_queue_pool(str(settings.redis_url))
+        launcher = QueueLauncher(queue_pool, queue_name=settings.queue_name)
 
     model = app.state.model if app.state.model is not None else build_model(settings)
-    agent = build_agent(model, settings) if model is not None else None
-    mcp_hub = MCPHub(
-        session_factory,
-        secret_service,
-        allow_loopback=settings.allow_loopback,
-        connect_timeout=settings.mcp_connect_timeout_seconds,
-        read_timeout=settings.mcp_read_timeout_seconds,
-    )
-    mcp_runtime = MCPRuntime(
-        session_factory,
-        secret_service,
-        allow_loopback=settings.allow_loopback,
-        connect_timeout=settings.mcp_connect_timeout_seconds,
-        read_timeout=settings.mcp_read_timeout_seconds,
-        probe_timeout=settings.mcp_probe_timeout_seconds,
-    )
-    runtime = AgentRuntime(
-        settings=settings,
-        session_factory=session_factory,
-        registry=tool_registry,
-        connectors=connector_registry,
-        metadata=MetadataService(session_factory, connector_registry),
-        profiling=ProfilingService(session_factory, connector_registry),
-        reports=report_service,
-        workspace_loader=workspace_loader,
-        assembler=assembler,
-        events=event_publisher,
-        agent=agent,
-        mcp=mcp_runtime,
-        notifications=notification_service,
+    services = await bootstrap.build_services(
+        settings,
+        model=model,
+        launcher=launcher,
+        fanout=fanout,
     )
 
-    app.state.engine = engine
-    app.state.session_factory = session_factory
-    app.state.secret_service = secret_service
-    app.state.connector_registry = connector_registry
-    app.state.tool_registry = tool_registry
-    app.state.event_publisher = event_publisher
-    app.state.report_service = report_service
-    app.state.memory_service = memory_service
-    app.state.notification_service = notification_service
-    app.state.maintenance_service = maintenance_service
+    app.state.engine = services.engine
+    app.state.session_factory = services.session_factory
+    app.state.secret_service = services.secret_service
+    app.state.connector_registry = services.connector_registry
+    app.state.tool_registry = services.tool_registry
+    app.state.event_publisher = services.event_publisher
+    app.state.report_service = services.report_service
+    app.state.memory_service = services.memory_service
+    app.state.notification_service = services.notification_service
+    app.state.maintenance_service = services.maintenance_service
     app.state.conversation_service = ConversationService(
-        session_factory,
+        services.session_factory,
         max_prompt_chars=settings.max_prompt_chars,
     )
     app.state.data_source_service = DataSourceService(
-        session_factory,
-        secret_service,
-        connector_registry,
+        services.session_factory,
+        services.secret_service,
+        services.connector_registry,
     )
-    app.state.metadata_service = MetadataService(session_factory, connector_registry)
-    app.state.profiling_service = ProfilingService(session_factory, connector_registry)
-    app.state.workspace = workspace_loader.load()
-    app.state.runtime = runtime
+    app.state.metadata_service = services.metadata_service
+    app.state.profiling_service = services.profiling_service
+    app.state.workspace = services.workspace_loader.load()
+    app.state.runtime = services.runtime
     app.state.scheduler = SchedulerService(
-        session_factory,
-        runtime,
+        services.session_factory,
+        services.runtime,
         enabled=settings.scheduler_enabled,
         tick_seconds=settings.scheduler_tick_seconds,
         batch_size=settings.scheduler_batch_size,
-        notifications=notification_service,
+        notifications=services.notification_service,
     )
-    app.state.mcp_hub = mcp_hub
-    app.state.mcp_runtime = mcp_runtime
-    app.state.skill_service = SkillService(workspace_loader)
-    app.state.template_service = ReportTemplateService(workspace_loader)
-    app.state.workspace_service = WorkspaceService(workspace_loader, session_factory)
+    app.state.mcp_hub = services.mcp_hub
+    app.state.mcp_runtime = services.mcp_runtime
+    app.state.skill_service = SkillService(services.workspace_loader)
+    app.state.template_service = ReportTemplateService(services.workspace_loader)
+    app.state.workspace_service = WorkspaceService(
+        services.workspace_loader,
+        services.session_factory,
+    )
+    app.state.queue_pool = queue_pool
 
     try:
-        await tool_registry.sync_builtins()
-        recovered = await runtime.recover_stale_runs()
+        await services.tool_registry.sync_builtins()
+        recovered = await services.runtime.recover_stale_runs()
         if recovered:
             logger.warning("recovered %s stale runs", recovered)
         await app.state.scheduler.start()
-        await maintenance_service.start()
+        await services.maintenance_service.start()
         yield
     finally:
-        await maintenance_service.stop()
+        await services.maintenance_service.stop()
         await app.state.scheduler.stop()
-        await runtime.shutdown()
-        await connector_registry.close_all()
-        await engine.dispose()
+        await bootstrap.close_services(services)
+        if queue_pool is not None:
+            await queue_pool.aclose()
+        if redis_client is not None:
+            await redis_client.aclose()
 
 
 def create_app(settings: Settings | None = None, *, model: Model | None = None) -> FastAPI:

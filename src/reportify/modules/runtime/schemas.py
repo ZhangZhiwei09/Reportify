@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -94,6 +95,10 @@ class RunRequest:
     model_overrides: dict[str, Any] = field(default_factory=dict)
     idempotency_key: str | None = None
     schedule_id: UUID | None = None
+
+
+# How a created run is handed off: a local asyncio task, or the arq queue (M13).
+RunLauncher = Callable[[UUID, RunRequest], Awaitable[None]]
 
 
 @dataclass

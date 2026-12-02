@@ -176,6 +176,8 @@ stateDiagram-v2
 - `run_id` 是日志、事件、审计、报告引用的统一关联键。
 - 定时任务触发时，`trigger='scheduled'`，并携带 `idempotency_key`（`schedule:<id>:<scheduled_for>`）与 `schedule_id`。
 - 无人值守（`scheduled`）运行不发起审批：需审批工具在请求前被过滤，`plan` 事件标注 `unattended=true`。
+- 执行进程：默认在 API 进程内；`QUEUE_ENABLED=true` 时由 ARQ worker 执行同一 `task_run`（M13），
+  事件仍先落 `run_event`，再经 Redis fan-out 供 SSE 消费。
 - 同一 Task 的多次 Run 保留全部历史，不覆盖。
 
 ---

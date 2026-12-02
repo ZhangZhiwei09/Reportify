@@ -233,6 +233,11 @@ data: {"tool_call_id":"...","status":"succeeded","duration_ms":820,"summary":"..
 - 事件类型与 `run_event.event_type` 一致，不另造协议。
 - 审批事件携带 `approval_id`、`tool_name`、`risk`、`args_redacted`；不发送完整结果。
 
+> 实现注记（2026-12-02，M13）：run 可能在 arq worker 进程执行。事件仍先写 `run_event`，
+> 再经 Redis Pub/Sub（`reportify:run:<id>`）转发到 API 进程的 broker；SSE 先 replay 数据库、
+> 再消费本地队列（队列里可能同时有本地与远端事件，按 `sequence` 去重）。
+> `QUEUE_ENABLED=false` 时只有进程内 broker，行为与之前一致。
+
 ---
 
 ## 7. 管理台视图

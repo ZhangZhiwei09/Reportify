@@ -51,6 +51,7 @@ from reportify.modules.runtime.schemas import (
     Budget,
     PendingApproval,
     ResumeState,
+    RunLauncher,
     RunOutcome,
     RunRequest,
     RuntimeDeps,
@@ -99,6 +100,7 @@ class AgentRuntime:
         agent: Agent[RuntimeDeps, str] | None,
         mcp: MCPRuntime | None = None,
         notifications: NotificationService | None = None,
+        launcher: RunLauncher | None = None,
     ) -> None:
         self._settings = settings
         self._session_factory = session_factory
@@ -113,6 +115,7 @@ class AgentRuntime:
         self._agent = agent
         self._mcp = mcp
         self._notifications = notifications
+        self._launcher = launcher
         self._semaphore = asyncio.Semaphore(max(1, settings.max_concurrent_runs))
         self._tasks: dict[UUID, asyncio.Task[None]] = {}
         self._outcomes: dict[UUID, RunOutcome] = {}
@@ -164,11 +167,24 @@ class AgentRuntime:
                 )
 
         self._outcomes.pop(run.id, None)
+        if self._launcher is not None:
+            # M13: another process (arq worker) executes this run.
+            await self._launcher(run.id, request)
+            return run.id
         self._tasks[run.id] = asyncio.create_task(
             self._execute(run.id, request),
             name=f"run-{run.id}",
         )
         return run.id
+
+    async def execute(self, run_id: UUID, request: RunRequest) -> RunOutcome:
+        """Execute an already-persisted queued run (worker entrypoint, M13)."""
+        self._outcomes.pop(run_id, None)
+        self._tasks[run_id] = asyncio.create_task(
+            self._execute(run_id, request),
+            name=f"run-{run_id}",
+        )
+        return await self.wait(run_id)
 
     async def wait(self, run_id: UUID, *, wait_seconds: float | None = None) -> RunOutcome:
         """Await a run's outcome. Used by tests and ARQ jobs, not by the API."""
@@ -454,6 +470,8 @@ class AgentRuntime:
                     "unattended": unattended,
                     "hidden_tools": hidden_tools,
                     "memory_used": [str(item.id) for item in bundle.memory_used],
+                    "history_messages": bundle.history_messages,
+                    "history_compressed": bundle.history_compressed,
                     "budget": budget.as_dict(),
                 },
             )

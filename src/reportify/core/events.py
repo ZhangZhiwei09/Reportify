@@ -1,18 +1,21 @@
-"""Run event persistence and in-process fan-out.
+"""Run event persistence and fan-out.
 
 Every event is written to ``run_event`` *before* it is pushed to subscribers, so
-the SSE endpoint can always rebuild the stream from PostgreSQL (02 §11).
+the SSE endpoint can always rebuild the stream from PostgreSQL (02 §11). When runs
+execute in another process (M13), a Redis fan-out carries live events to the API
+process; the database stays the single source of truth.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -22,6 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from reportify.db.models import RunEvent
 
 logger = logging.getLogger(__name__)
+
+CHANNEL_PREFIX = "reportify:run:"
 
 EventType = Literal[
     "run_started",
@@ -61,20 +66,80 @@ class RunEventView:
         }
 
 
+class EventFanout(Protocol):
+    """Cross-process fan-out; the database remains the source of truth."""
+
+    async def publish(self, event: RunEventView) -> None: ...
+
+    def listen(self, run_id: UUID) -> AsyncIterator[RunEventView]: ...
+
+
+class RedisFanout:
+    """Redis Pub/Sub fan-out for the ARQ worker topology (M13)."""
+
+    def __init__(self, redis: Any) -> None:
+        self._redis = redis
+
+    async def publish(self, event: RunEventView) -> None:
+        try:
+            await self._redis.publish(
+                CHANNEL_PREFIX + str(event.run_id),
+                json.dumps(event.to_dict(), ensure_ascii=False, default=str),
+            )
+        except Exception:  # noqa: BLE001 - live push is best-effort
+            logger.warning(
+                "run event fan-out failed",
+                extra={"run_id": str(event.run_id), "sequence": event.sequence},
+                exc_info=True,
+            )
+
+    async def listen(self, run_id: UUID) -> AsyncIterator[RunEventView]:
+        channel = CHANNEL_PREFIX + str(run_id)
+        pubsub = self._redis.pubsub()
+        await pubsub.subscribe(channel)
+        try:
+            async for message in pubsub.listen():
+                if message.get("type") != "message":
+                    continue
+                data = json.loads(message["data"])
+                yield RunEventView(
+                    run_id=UUID(data["run_id"]),
+                    sequence=int(data["sequence"]),
+                    event_type=data["event_type"],
+                    payload=data["payload"],
+                    created_at=datetime.fromisoformat(data["created_at"]),
+                )
+        finally:
+            with contextlib.suppress(Exception):
+                await pubsub.unsubscribe(channel)
+            with contextlib.suppress(Exception):
+                await pubsub.aclose()
+
+
 class EventBroker:
-    """Per-run fan-out to in-process subscribers.
+    """Per-run fan-out to in-process subscribers, optionally bridged via Redis."""
 
-    Redis fan-out would be the multi-worker upgrade; the interface stays the
-    same, which is why SSE code never touches PostgreSQL directly.
-    """
-
-    def __init__(self) -> None:
+    def __init__(self, fanout: EventFanout | None = None) -> None:
         self._subscribers: dict[UUID, set[asyncio.Queue[RunEventView | None]]] = {}
+        self._fanout = fanout
+
+    @property
+    def fanout(self) -> EventFanout | None:
+        return self._fanout
 
     @contextlib.asynccontextmanager
-    async def subscribe(self, run_id: UUID) -> AsyncIterator[asyncio.Queue[RunEventView | None]]:
+    async def subscribe(
+        self,
+        run_id: UUID,
+    ) -> AsyncIterator[asyncio.Queue[RunEventView | None]]:
         queue: asyncio.Queue[RunEventView | None] = asyncio.Queue()
         self._subscribers.setdefault(run_id, set()).add(queue)
+        relay: asyncio.Task[None] | None = None
+        if self._fanout is not None:
+            relay = asyncio.create_task(
+                self._relay(run_id, queue),
+                name=f"fanout-{run_id}",
+            )
         try:
             yield queue
         finally:
@@ -83,8 +148,17 @@ class EventBroker:
                 subscribers.discard(queue)
                 if not subscribers:
                     self._subscribers.pop(run_id, None)
+            if relay is not None:
+                relay.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await relay
 
-    def publish(self, event: RunEventView) -> None:
+    async def publish(self, event: RunEventView) -> None:
+        self._publish_local(event)
+        if self._fanout is not None:
+            await self._fanout.publish(event)
+
+    def _publish_local(self, event: RunEventView) -> None:
         for queue in self._subscribers.get(event.run_id, ()):
             queue.put_nowait(event)
 
@@ -92,6 +166,29 @@ class EventBroker:
         """Signal end-of-stream to every current subscriber."""
         for queue in self._subscribers.get(run_id, ()):
             queue.put_nowait(None)
+
+    async def _relay(
+        self,
+        run_id: UUID,
+        queue: asyncio.Queue[RunEventView | None],
+    ) -> None:
+        fanout = self._fanout
+        if fanout is None:
+            return
+        try:
+            async for event in fanout.listen(run_id):
+                queue.put_nowait(event)
+                if event.event_type in TERMINAL_EVENTS:
+                    queue.put_nowait(None)
+                    return
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - SSE falls back to replay + heartbeat
+            logger.warning(
+                "run event relay failed",
+                extra={"run_id": str(run_id)},
+                exc_info=True,
+            )
 
 
 class EventPublisher:
@@ -145,7 +242,7 @@ class EventPublisher:
         else:  # pragma: no cover - only reachable under sustained contention
             raise RuntimeError(f"could not allocate run_event sequence: {last_error}")
 
-        self._broker.publish(event)
+        await self._broker.publish(event)
         if event_type in TERMINAL_EVENTS:
             self._broker.close(run_id)
         return event

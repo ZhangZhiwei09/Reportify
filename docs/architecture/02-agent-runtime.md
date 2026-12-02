@@ -203,6 +203,10 @@ class ContextAssembler:
 3. 历史必须经 `sanitize_messages()` 后再使用；来自 UI 的内容视为不可信。
 4. DeepSeek 思考模式要求：历史中的 `reasoning_content` 必须原样回传；不得重写或裁剪单条消息内部字段。
 5. Token 预算：默认占模型窗口 60%；超限时按「最旧工具结果 → 最旧助手消息 → 最旧用户消息」顺序裁剪，**不裁剪**平台不变量、当前目标、最近一次计划与最新工具结果。
+   实现注记（M14）：历史按**字符预算**（`history_char_budget`，默认 48000）压缩——保留最近
+   `history_keep_recent` 条，较早消息折叠为确定性摘要（角色 + 文本前缀，≤`history_digest_chars`），
+   摘要进入指令且可被裁剪；`plan` 事件记录 `history_messages` / `history_compressed`。
+   压缩不改写 `history_blob`，也不调用模型。
 6. Memory 检索（M10 已实现）：
 
 ```python

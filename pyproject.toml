@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
     "alembic>=1.13,<2",
+    "arq>=0.26,<1",
     "asyncpg>=0.29,<1",
     "cryptography>=50.0.2",
     "fastapi>=0.115,<1",
@@ -20,6 +21,7 @@ dependencies = [
     "pydantic-ai-slim[openai,mcp]>=2.71,<3",
     "pydantic-settings>=2.3,<3",
     "pyyaml>=6.0,<7",
+    "redis>=5,<7",
     "sqlalchemy[asyncio]>=2.0,<3",
     "uvicorn[standard]>=0.30,<1",
 ]

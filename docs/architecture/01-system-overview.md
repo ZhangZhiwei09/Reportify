@@ -59,7 +59,7 @@
 | 13 | Analysis Engine | **最小契约** | 工具输入/输出与 lineage；算法 §12+ |
 | 14 | Report Engine | **最小契约** | Report Schema 与渲染边界；实现 §12+ |
 | 15 | Report Revision | **已实现（M9）** | `report_ref.version` / `parent_report_id` / `schema`；版本链与结构化 diff |
-| 16 | Scheduler | **已实现（M8）** | `schedule` 表 + 进程内 tick，`FOR UPDATE SKIP LOCKED` 认领；ARQ 未启用（D-08） |
+| 16 | Scheduler | **已实现（M8）** | `schedule` 表 + 进程内 tick，`FOR UPDATE SKIP LOCKED` 认领；运行可交给 ARQ worker（M13） |
 | 17 | Observability | **接口** | OTel 埋点与事件字段；后端可替换 |
 
 ---
@@ -82,7 +82,7 @@ flowchart LR
     API --> PG[("Reportify PostgreSQL")]
     RT --> PG
     API --> REDIS[("Redis")]
-    WORKER["ARQ Worker<br/>（预留，未启用）"] --> RT
+    WORKER["ARQ Worker<br/>（QUEUE_ENABLED=true）"] --> RT
     WORKER --> PG
     WORKER --> REDIS
     WS --> FILES[("workspace/ 文件")]
@@ -94,7 +94,7 @@ flowchart LR
 | 组件 | 形态 | 说明 |
 | --- | --- | --- |
 | `api` | FastAPI + Uvicorn | 管理台、API、交互式 run、SSE 与调度 tick |
-| `worker` | ARQ Worker（预留） | 尚未启用；定时触发目前由 API 进程内 tick 承担（D-08） |
+| `worker` | ARQ Worker | 执行 queued run（M13），与 API 共用 `bootstrap.build_services`；默认关闭，Compose 开启 |
 | `postgres` | 单实例 | 系统元数据、会话、任务、审计 |
 | `redis` | 单实例 | 队列、事件 fan-out、短期缓存 |
 | `workspace` | 挂载卷 | 配置文件、Skills、模板、报告产物 |
@@ -182,14 +182,14 @@ sequenceDiagram
 
 | ID | 决策 | 结论 |
 | --- | --- | --- |
-| D-01 | 交互式执行拓扑 | FastAPI 进程内执行 + SSE；ARQ 只跑定时/长任务 |
+| D-01 | 交互式执行拓扑 | 默认 FastAPI 进程内执行 + SSE；`QUEUE_ENABLED=true` 时 run 交给 ARQ worker，事件经 Redis fan-out 回到 SSE（M13） |
 | D-02 | Agent 编排 | 单 Agent + 工具循环；计划是结构化事件与 Task 字段 |
 | D-03 | 工具授权 | 请求前过滤 + 写操作审批 + 执行前二次校验 |
 | D-04 | MCP 连接 | Agent 面 per-run 懒连接；管理面短连接 |
 | D-05 | 会话持久化 | 应用消息表 + PydanticAI `ModelMessage` JSON |
 | D-06 | Workspace | 文件为源，DB 只存索引与审计 |
 | D-07 | 报告契约 | 只定义 Template → Report Schema 与 lineage |
-| D-08 | 定时触发载体 | 进程内 asyncio tick + `schedule` 行锁（`SKIP LOCKED`），多实例仍不重复；ARQ 仅作扩展预留 |
+| D-08 | 定时触发载体 | API 内 asyncio tick + `schedule` 行锁（`SKIP LOCKED`）；tick 只负责建 Run，执行可交给 worker |
 
 ---
 
@@ -217,11 +217,12 @@ sequenceDiagram
 - 定时任务：`schedule` 表、Cron 解析、tick 派发与 `/schedules` API。
 - 长期记忆：`memory` 表与词面召回注入（`plan.memory_used` 可追溯）。
 - 保留期清理（advisory lock）与通知（存储 + 可选 Webhook + 顶栏徽标）。
+- 可选 ARQ worker + Redis 事件 fan-out（`QUEUE_ENABLED`）与历史消息压缩（M13/M14）。
 - 5 个既有视图 + MCP / Skills / Templates 3 个配置视图。
 
 **不包含**：
 
-- 上下文自动压缩、报告版本回滚/分支、ARQ 队列与多渠道通知（§12+）。
+- 上下文自动压缩的语义版本（当前为确定性摘要）、报告版本回滚/分支、多渠道通知（§12+）。
 - 脚本沙箱、多数据源 Connector、多用户与 RBAC。
 - 报告内追问、在线筛选、下钻。
 
