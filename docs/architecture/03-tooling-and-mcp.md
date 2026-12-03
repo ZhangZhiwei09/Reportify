@@ -339,6 +339,10 @@ sequenceDiagram
 > 动态注册 public client。发现、注册、token 的每个 URL 都在请求前过 SSRF 校验且不跟随重定向。
 > token bundle（access/refresh/expires_at/endpoints/client_id）加密存 `secret`；`test`/`discover`/run 取 token 时
 > 距过期 ≤60s 自动刷新。管理台暂不提供授权按钮，用 API 触发。
+>
+> M17 补充：创建/更新 Server 时可提供 `oauth_client_id` 与 `oauth_client_secret`（预注册私有 client）。
+> client_id 存 `oauth_metadata.client_id`；client_secret 单独加密存 `secret`（name `mcp-oauth-client:<slug>`）。
+> 配置了 client_id 时**跳过动态注册**；授权码与刷新请求以表单 `client_secret` 发送（client_secret_post）。
 
 ### 11.2 SSRF
 

@@ -86,6 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings,
         model=model,
         launcher=launcher,
+        resume_launcher=launcher.resume if launcher is not None else None,
         fanout=fanout,
     )
 

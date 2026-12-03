@@ -156,6 +156,8 @@
 
 > `oauth/callback` 是唯一绕过 `require_auth` 的 API 路由：浏览器跳转带不了 Bearer。
 > 它以 HMAC 签名 state + HttpOnly SameSite=Lax Cookie 作为授权证明，10 分钟过期。
+> 创建/更新 Server 体可选 `oauth_client_id` 与 `oauth_client_secret`（预注册私有 client，M17）；
+> 只给 secret 不给 client_id 返回 422，非 oauth 类型带这两个字段同样 422。
 
 ### 5.4 Workspace / Skills / Templates
 

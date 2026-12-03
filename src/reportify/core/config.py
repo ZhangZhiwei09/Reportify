@@ -83,6 +83,8 @@ class Settings(BaseSettings):
     queue_enabled: bool = False
     queue_name: str = "reportify"
     queue_job_timeout_seconds: int = 3600
+    # M16: how often a worker checks task_run.cancel_requested_at.
+    cancel_poll_seconds: float = 2.0
 
     # Long-term memory (M10): lexical recall, bounded per run.
     memory_enabled: bool = True

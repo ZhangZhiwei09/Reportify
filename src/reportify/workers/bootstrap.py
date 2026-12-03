@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
-    services = await build_services(settings)
+    # The worker executes jobs in-loop, so it polls cancel flags itself (M16).
+    services = await build_services(settings, poll_cancel=True)
     await services.tool_registry.sync_builtins()
     recovered = await services.runtime.recover_stale_runs()
     if recovered:
@@ -42,4 +43,11 @@ async def run_task(ctx: dict[str, Any], run_id: str, payload: dict[str, Any]) ->
         UUID(run_id),
         run_request_from_payload(payload),
     )
+    return outcome.status
+
+
+async def resume_run(ctx: dict[str, Any], run_id: str) -> str:
+    """Continue a run parked in this or another worker (M16)."""
+    services: Services = ctx["services"]
+    outcome = await services.runtime.resume(UUID(run_id))
     return outcome.status

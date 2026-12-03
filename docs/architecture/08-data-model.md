@@ -338,7 +338,7 @@
 | `command` / `args` / `cwd` | text / JSONB / text | NULL | stdio 预留，默认禁用 |
 | `auth_type` | text | NOT NULL, CHECK | `none` / `bearer` / `oauth` |
 | `secret_id` | UUID | FK → `secret.id`, NULL | Token/OAuth 凭证 |
-| `oauth_metadata` | JSONB | NOT NULL DEFAULT `{}` | 授权服务器/各端点/client_id/redirect_uri（**无机密**，M15） |
+| `oauth_metadata` | JSONB | NOT NULL DEFAULT `{}` | 授权服务器/各端点/client_id/redirect_uri（**无机密**，M15/M17） |
 | `headers` | JSONB | NOT NULL DEFAULT `{}` | 非敏感请求头 |
 | `options` | JSONB | NOT NULL DEFAULT `{}` | `read_timeout_seconds`、`max_result_bytes`、速率限制 |
 | `enabled` | boolean | NOT NULL DEFAULT true | |

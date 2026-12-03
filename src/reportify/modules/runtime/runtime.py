@@ -50,6 +50,7 @@ from reportify.modules.runtime.context import ContextAssembler
 from reportify.modules.runtime.schemas import (
     Budget,
     PendingApproval,
+    ResumeLauncher,
     ResumeState,
     RunLauncher,
     RunOutcome,
@@ -101,6 +102,8 @@ class AgentRuntime:
         mcp: MCPRuntime | None = None,
         notifications: NotificationService | None = None,
         launcher: RunLauncher | None = None,
+        resume_launcher: ResumeLauncher | None = None,
+        poll_cancel: bool = False,
     ) -> None:
         self._settings = settings
         self._session_factory = session_factory
@@ -116,12 +119,15 @@ class AgentRuntime:
         self._mcp = mcp
         self._notifications = notifications
         self._launcher = launcher
+        self._resume_launcher = resume_launcher
+        self._poll_cancel = poll_cancel
         self._semaphore = asyncio.Semaphore(max(1, settings.max_concurrent_runs))
         self._tasks: dict[UUID, asyncio.Task[None]] = {}
         self._outcomes: dict[UUID, RunOutcome] = {}
         self._tokens: dict[UUID, CancellationToken] = {}
         self._conversation_locks: dict[UUID, asyncio.Lock] = {}
         self._approval_timers: dict[UUID, asyncio.Task[None]] = {}
+        self._cancel_watchers: dict[UUID, asyncio.Task[None]] = {}
 
     # ------------------------------------------------------------------ API
 
@@ -175,6 +181,7 @@ class AgentRuntime:
             self._execute(run.id, request),
             name=f"run-{run.id}",
         )
+        self._start_cancel_watcher(run.id)
         return run.id
 
     async def execute(self, run_id: UUID, request: RunRequest) -> RunOutcome:
@@ -184,7 +191,39 @@ class AgentRuntime:
             self._execute(run_id, request),
             name=f"run-{run_id}",
         )
+        self._start_cancel_watcher(run_id)
         return await self.wait(run_id)
+
+    async def resume(self, run_id: UUID) -> RunOutcome:
+        """Resume a parked run in this process (worker entrypoint, M16)."""
+        async with self._session_factory() as session:
+            run = await tasks_repo.get_run(session, run_id)
+        if run is None:
+            raise NotFound(f"run not found: {run_id}")
+        if run.status != "waiting_approval":
+            return RunOutcome(run_id=run_id, status=run.status)
+        return await self._resume_from_run(run)
+
+    async def _resume_from_run(self, run: Any) -> RunOutcome:
+        approvals = list(run.pending_approvals or [])
+        if any(item.get("decision") == "pending" for item in approvals):
+            raise Conflict("run still has pending approvals")
+        try:
+            history = ModelMessagesTypeAdapter.validate_python(
+                list(run.history_blob or [])
+            )
+        except Exception as exc:  # noqa: BLE001 - corrupt history is a conflict
+            raise Conflict(
+                "stored message history is unreadable; start a new run"
+            ) from exc
+        resume = ResumeState(message_history=history, approvals=approvals)
+        self._outcomes.pop(run.id, None)
+        self._tasks[run.id] = asyncio.create_task(
+            self._execute(run.id, None, resume=resume),
+            name=f"run-{run.id}-resume",
+        )
+        self._start_cancel_watcher(run.id)
+        return await self.wait(run.id)
 
     async def wait(self, run_id: UUID, *, wait_seconds: float | None = None) -> RunOutcome:
         """Await a run's outcome. Used by tests and ARQ jobs, not by the API."""
@@ -209,10 +248,49 @@ class AgentRuntime:
         if token is not None:
             token.cancel()
         self._cancel_approval_timer(run_id)
+        self._stop_cancel_watcher(run_id)
         task = self._tasks.get(run_id)
         if task is not None:
             task.cancel()
         return "cancelling"
+
+    # ------------------------------------------------------ cancellation watch
+
+    def _start_cancel_watcher(self, run_id: UUID) -> None:
+        """Poll ``cancel_requested_at`` so a worker honors API cancellations (M16)."""
+        if not self._poll_cancel or run_id in self._cancel_watchers:
+            return
+        self._cancel_watchers[run_id] = asyncio.create_task(
+            self._watch_cancel(run_id),
+            name=f"cancel-{run_id}",
+        )
+
+    def _stop_cancel_watcher(self, run_id: UUID) -> None:
+        task = self._cancel_watchers.pop(run_id, None)
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
+    async def _watch_cancel(self, run_id: UUID) -> None:
+        interval = max(0.05, float(self._settings.cancel_poll_seconds))
+        try:
+            while True:
+                await asyncio.sleep(interval)
+                async with self._session_factory() as session:
+                    run = await tasks_repo.get_run(session, run_id)
+                if run is None or run.status in TERMINAL_RUN_STATUSES:
+                    return
+                if run.cancel_requested_at is not None:
+                    token = self._tokens.get(run_id)
+                    if token is not None:
+                        token.cancel()
+                    # The SDK token only interrupts between events; a long model
+                    # call needs the in-process task cancelled as well.
+                    task = self._tasks.get(run_id)
+                    if task is not None:
+                        task.cancel()
+                    return
+        except asyncio.CancelledError:
+            raise
 
     async def recover_stale_runs(self) -> int:
         """Mark runs abandoned by a crashed process as failed (05 §9)."""
@@ -252,6 +330,9 @@ class AgentRuntime:
         for task in list(self._approval_timers.values()):
             task.cancel()
         self._approval_timers.clear()
+        for task in list(self._cancel_watchers.values()):
+            task.cancel()
+        self._cancel_watchers.clear()
         for task in list(self._tasks.values()):
             task.cancel()
         if self._tasks:
@@ -301,6 +382,7 @@ class AgentRuntime:
         span.set_status(outcome.status)
         if outcome.error:
             span.record_error(str(outcome.error.get("code", "error")))
+        self._stop_cancel_watcher(run_id)
         self._outcomes[run_id] = outcome
         self._tasks.pop(run_id, None)
 
@@ -811,12 +893,21 @@ class AgentRuntime:
             }
 
         self._cancel_approval_timer(run_id)
+        if self._resume_launcher is not None:
+            # M16: the run parked in another process; hand the resume back.
+            await self._resume_launcher(run_id)
+            return {
+                "run_id": str(run_id),
+                "status": "resuming",
+                "approvals": approvals,
+            }
         resume = ResumeState(message_history=history, approvals=approvals)
         self._outcomes.pop(run_id, None)
         self._tasks[run_id] = asyncio.create_task(
             self._execute(run_id, None, resume=resume),
             name=f"run-{run_id}-resume",
         )
+        self._start_cancel_watcher(run_id)
         return {"run_id": str(run_id), "status": "resuming", "approvals": approvals}
 
     # -------------------------------------------------------------- terminal

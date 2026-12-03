@@ -26,12 +26,17 @@ class FakeOAuthServer:
         *,
         expires_in: int = 3600,
         authorization_server: str | None = None,
+        client_id: str = "test-client",
+        client_secret: str | None = None,
+        allow_registration: bool = True,
     ) -> None:
         self.port = free_port()
         self.issuer = f"http://127.0.0.1:{self.port}"
         self.advertised_server = authorization_server or self.issuer
         self.expires_in = expires_in
-        self.client_id = "test-client"
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.allow_registration = allow_registration
         self.codes: dict[str, dict[str, str]] = {}
         self.refresh_tokens: set[str] = set()
         self.access_tokens: set[str] = set()
@@ -82,17 +87,21 @@ class FakeOAuthServer:
 
         @app.get("/.well-known/oauth-authorization-server")
         async def metadata() -> dict[str, Any]:
-            return {
+            document: dict[str, Any] = {
                 "issuer": self.issuer,
                 "authorization_endpoint": f"{self.issuer}/authorize",
                 "token_endpoint": f"{self.issuer}/token",
-                "registration_endpoint": f"{self.issuer}/register",
                 "scopes_supported": ["mcp"],
                 "code_challenge_methods_supported": ["S256"],
             }
+            if self.allow_registration:
+                document["registration_endpoint"] = f"{self.issuer}/register"
+            return document
 
         @app.post("/register")
         async def register(request: Request) -> JSONResponse:
+            if not self.allow_registration:
+                return JSONResponse({"error": "registration_disabled"}, status_code=404)
             body = await request.json()
             return JSONResponse(
                 {
@@ -135,8 +144,11 @@ class FakeOAuthServer:
             redirect_uri: str | None = Form(default=None),
             refresh_token: str | None = Form(default=None),
             client_id: str | None = Form(default=None),
+            client_secret: str | None = Form(default=None),
         ) -> JSONResponse:
             self.token_calls += 1
+            if self.client_secret is not None and client_secret != self.client_secret:
+                return JSONResponse({"error": "invalid_client"}, status_code=401)
             if grant_type == "authorization_code":
                 stored = self.codes.pop(code or "", None)
                 if stored is None or code_verifier is None:

@@ -30,6 +30,8 @@ class MCPServerCreate(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
     auth_type: AuthType = "none"
     token: SecretStr | None = None
+    oauth_client_id: str | None = Field(default=None, max_length=200)
+    oauth_client_secret: SecretStr | None = None
     headers: dict[str, str] = Field(default_factory=dict)
     options: MCPOptions = Field(default_factory=MCPOptions)
     enabled: bool = True
@@ -46,6 +48,12 @@ class MCPServerCreate(BaseModel):
     def _oauth_has_no_static_token(self) -> MCPServerCreate:
         if self.auth_type == "oauth" and self.token is not None:
             raise ValueError("oauth servers must not include a static token")
+        if self.auth_type != "oauth" and (
+            self.oauth_client_id is not None or self.oauth_client_secret is not None
+        ):
+            raise ValueError("oauth client fields require auth_type=oauth")
+        if self.oauth_client_secret is not None and not self.oauth_client_id:
+            raise ValueError("oauth_client_secret requires oauth_client_id")
         return self
 
 
@@ -54,6 +62,8 @@ class MCPServerUpdate(BaseModel):
     url: str | None = Field(default=None, min_length=1, max_length=2048)
     auth_type: AuthType | None = None
     token: SecretStr | None = None
+    oauth_client_id: str | None = Field(default=None, max_length=200)
+    oauth_client_secret: SecretStr | None = None
     headers: dict[str, str] | None = None
     options: MCPOptions | None = None
     enabled: bool | None = None

@@ -22,6 +22,7 @@ from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 import httpx2
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from reportify.core.errors import NotFound
@@ -38,6 +39,7 @@ OPENID_CONFIGURATION_PATH = "/.well-known/openid-configuration"
 STATE_MAX_AGE_SECONDS = 600
 REFRESH_SKEW_SECONDS = 60
 TOKEN_SECRET_NAME = "mcp-oauth:{slug}"
+CLIENT_SECRET_NAME = "mcp-oauth-client:{slug}"
 OAUTH_STATE_COOKIE = "reportify_oauth_state"
 
 
@@ -315,10 +317,12 @@ class MCPOAuthService:
             if server is None:
                 raise NotFound(f"mcp server not found: {server_id}")
             metadata = dict(server.oauth_metadata or {})
+            client_secret = await self._client_secret(session, server)
             bundle = await self._exchange(
                 code=code,
                 verifier=str(payload.get("v") or ""),
                 client_id=str(payload.get("c") or metadata.get("client_id") or ""),
+                client_secret=client_secret,
                 redirect_uri=str(metadata.get("redirect_uri") or ""),
                 token_endpoint=str(metadata.get("token_endpoint") or ""),
             )
@@ -353,7 +357,10 @@ class MCPOAuthService:
             if not self._expiring(bundle):
                 return str(bundle["access_token"])
 
-            refreshed = await self._refresh(bundle)
+            refreshed = await self._refresh(
+                bundle,
+                client_secret=await self._client_secret(session, server),
+            )
             bundle.update(refreshed)
             await self._store_tokens(session, server, bundle)
         return str(bundle["access_token"])
@@ -367,8 +374,21 @@ class MCPOAuthService:
         redirect_uri: str,
     ) -> str:
         metadata = dict(server.oauth_metadata or {})
-        if metadata.get("client_id") and metadata.get("redirect_uri") == redirect_uri:
-            return str(metadata["client_id"])
+        configured = str(metadata.get("client_id") or "")
+        if configured:
+            # A pre-registered client skips dynamic registration entirely.
+            if metadata.get("redirect_uri") != redirect_uri:
+                async with self._session_factory() as session:
+                    stored = await mcp_repo.get_server(session, server.id)
+                    if stored is not None:
+                        stored.oauth_metadata = {
+                            **dict(stored.oauth_metadata or {}),
+                            **self._discovery_metadata(discovery),
+                            "client_id": configured,
+                            "redirect_uri": redirect_uri,
+                        }
+                        await session.commit()
+            return configured
         if not discovery.registration_endpoint:
             raise OAuthError(
                 "authorization server does not support dynamic client registration"
@@ -406,16 +426,45 @@ class MCPOAuthService:
             if stored is not None:
                 stored.oauth_metadata = {
                     **metadata,
-                    "authorization_server": discovery.issuer,
-                    "authorization_endpoint": discovery.authorization_endpoint,
-                    "token_endpoint": discovery.token_endpoint,
-                    "registration_endpoint": discovery.registration_endpoint,
-                    "scopes_supported": list(discovery.scopes_supported),
+                    **self._discovery_metadata(discovery),
                     "client_id": client_id,
                     "redirect_uri": redirect_uri,
                 }
                 await session.commit()
         return client_id
+
+    @staticmethod
+    def _discovery_metadata(discovery: OAuthDiscovery) -> dict[str, Any]:
+        return {
+            "authorization_server": discovery.issuer,
+            "authorization_endpoint": discovery.authorization_endpoint,
+            "token_endpoint": discovery.token_endpoint,
+            "registration_endpoint": discovery.registration_endpoint,
+            "scopes_supported": list(discovery.scopes_supported),
+        }
+
+    async def _client_secret(
+        self,
+        session: AsyncSession,
+        server: MCPServer,
+    ) -> str | None:
+        """Pre-registered client secret, stored encrypted by server slug."""
+        name = CLIENT_SECRET_NAME.format(slug=server.slug)
+        secret = await session.scalar(select(Secret).where(Secret.name == name))
+        if secret is None:
+            return None
+        try:
+            return self._secret_service.decrypt(
+                secret.ciphertext,
+                secret.nonce,
+                secret.key_version,
+            )
+        except Exception:  # noqa: BLE001 - a corrupt client secret means re-auth
+            logger.warning(
+                "stored oauth client secret is unreadable",
+                extra={"mcp_slug": server.slug},
+            )
+            return None
 
     async def _exchange(
         self,
@@ -423,6 +472,7 @@ class MCPOAuthService:
         code: str,
         verifier: str,
         client_id: str,
+        client_secret: str | None,
         redirect_uri: str,
         token_endpoint: str,
     ) -> dict[str, Any]:
@@ -430,29 +480,37 @@ class MCPOAuthService:
             raise OAuthError(
                 "oauth metadata lost the token endpoint; restart authorization"
             )
-        payload = await self._post_token(
-            token_endpoint,
-            {
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": redirect_uri,
-                "client_id": client_id,
-                "code_verifier": verifier,
-            },
-        )
+        form = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": redirect_uri,
+            "client_id": client_id,
+            "code_verifier": verifier,
+        }
+        if client_secret:
+            form["client_secret"] = client_secret
+        payload = await self._post_token(token_endpoint, form)
         return self._bundle(payload, client_id=client_id, token_endpoint=token_endpoint)
 
-    async def _refresh(self, bundle: dict[str, Any]) -> dict[str, Any]:
+    async def _refresh(
+        self,
+        bundle: dict[str, Any],
+        *,
+        client_secret: str | None,
+    ) -> dict[str, Any]:
         refresh_token = str(bundle.get("refresh_token") or "")
         if not refresh_token:
             raise OAuthError("oauth token expired and no refresh token is available")
+        form = {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "client_id": str(bundle.get("client_id") or ""),
+        }
+        if client_secret:
+            form["client_secret"] = client_secret
         payload = await self._post_token(
             str(bundle.get("token_endpoint") or ""),
-            {
-                "grant_type": "refresh_token",
-                "refresh_token": refresh_token,
-                "client_id": str(bundle.get("client_id") or ""),
-            },
+            form,
         )
         refreshed = self._bundle(
             payload,

@@ -318,10 +318,20 @@ def oauth_pair():
 
     pairs: list[tuple[FakeOAuthServer, FakeMCPServer]] = []
 
-    def _factory(*, expires_in: int = 3600, authorization_server: str | None = None):
+    def _factory(
+        *,
+        expires_in: int = 3600,
+        authorization_server: str | None = None,
+        client_id: str = "test-client",
+        client_secret: str | None = None,
+        allow_registration: bool = True,
+    ):
         oauth = FakeOAuthServer(
             expires_in=expires_in,
             authorization_server=authorization_server,
+            client_id=client_id,
+            client_secret=client_secret,
+            allow_registration=allow_registration,
         ).start()
         mcp = FakeMCPServer(
             token_checker=oauth.access_tokens.__contains__,

@@ -240,7 +240,7 @@ stateDiagram-v2
 | --- | --- |
 | 进程崩溃 | 启动时扫描超时 `running` 的 Run，标记 `failed`；Task 同步 `failed` |
 | 用户重试 | 新建 Run，复用最近成功 Run 的 `history_blob` |
-| 审批恢复 | 读取 `run_event(approval_required)` 与 `DeferredToolRequests`，带决策续跑 |
+| 审批恢复 | 读取 `run_event(approval_required)` 与 `DeferredToolRequests`，带决策续跑；队列模式下由 API 入队 `resume_run`，worker 从 `history_blob` 恢复（M16） |
 | 定时重复触发 | `idempotency_key` 命中已存在 Run 则直接返回；唯一部分索引兜底 |
 | 定时派发遇忙 | 记录 `schedule.last_status='skipped'` 并推进 `next_run_at`，不阻塞调度循环 |
 | 历史损坏 | 从 `message` 重建；仍失败则要求新建 Task |

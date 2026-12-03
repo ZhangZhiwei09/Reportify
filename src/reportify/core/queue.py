@@ -8,6 +8,7 @@ the payload stays readable and stable across deployments.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, cast
 from uuid import UUID
 
@@ -19,6 +20,7 @@ from reportify.modules.runtime.schemas import RunRequest, Trigger
 logger = logging.getLogger(__name__)
 
 JOB_NAME = "run_task"
+RESUME_JOB_NAME = "resume_run"
 
 
 def run_request_payload(request: RunRequest) -> dict[str, Any]:
@@ -79,5 +81,19 @@ class QueueLauncher:
             # is what makes that a no-op instead of a duplicate execution.
             logger.warning(
                 "job already exists for run",
+                extra={"run_id": str(run_id)},
+            )
+
+    async def resume(self, run_id: UUID) -> None:
+        """Ask the worker to continue a parked run (M16)."""
+        job = await self._pool.enqueue_job(
+            RESUME_JOB_NAME,
+            str(run_id),
+            _job_id=f"resume:{run_id}:{time.time_ns()}",
+            _queue_name=self._queue_name,
+        )
+        if job is None:
+            logger.warning(
+                "resume job was not enqueued",
                 extra={"run_id": str(run_id)},
             )

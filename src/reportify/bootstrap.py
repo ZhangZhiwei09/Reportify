@@ -27,7 +27,7 @@ from reportify.modules.reports.service import ReportService
 from reportify.modules.runtime.agent_factory import build_agent, build_model
 from reportify.modules.runtime.context import ContextAssembler
 from reportify.modules.runtime.runtime import AgentRuntime
-from reportify.modules.runtime.schemas import RunLauncher
+from reportify.modules.runtime.schemas import ResumeLauncher, RunLauncher
 from reportify.modules.security.secrets import SecretService
 from reportify.modules.tools.registry import ToolRegistry
 from reportify.modules.workspace.loader import WorkspaceLoader
@@ -62,6 +62,8 @@ async def build_services(
     *,
     model: Model | None = None,
     launcher: RunLauncher | None = None,
+    resume_launcher: ResumeLauncher | None = None,
+    poll_cancel: bool = False,
     fanout: EventFanout | None = None,
 ) -> Services:
     engine = create_engine(settings)
@@ -153,6 +155,8 @@ async def build_services(
         mcp=mcp_runtime,
         notifications=notification_service,
         launcher=launcher,
+        resume_launcher=resume_launcher,
+        poll_cancel=poll_cancel,
     )
     return Services(
         settings=settings,

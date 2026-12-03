@@ -5,7 +5,7 @@ from __future__ import annotations
 from arq.connections import RedisSettings
 
 from reportify.core.config import Settings, get_settings
-from reportify.workers.bootstrap import run_task, shutdown, startup
+from reportify.workers.bootstrap import resume_run, run_task, shutdown, startup
 
 
 def _settings() -> Settings:
@@ -24,7 +24,7 @@ def _redis_settings() -> RedisSettings:
 class WorkerSettings:
     """Attributes consumed by the arq CLI."""
 
-    functions = [run_task]
+    functions = [run_task, resume_run]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = _redis_settings()

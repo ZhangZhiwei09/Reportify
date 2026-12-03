@@ -99,6 +99,8 @@ class RunRequest:
 
 # How a created run is handed off: a local asyncio task, or the arq queue (M13).
 RunLauncher = Callable[[UUID, RunRequest], Awaitable[None]]
+# How a parked run is handed back to the worker after approvals (M16).
+ResumeLauncher = Callable[[UUID], Awaitable[None]]
 
 
 @dataclass

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from reportify.core.errors import Conflict, InvalidArgument, NotFound, ValidationFailed
@@ -22,7 +23,7 @@ from reportify.modules.mcp.client import (
     MCPServerSpec,
     PydanticAIMCPClient,
 )
-from reportify.modules.mcp.oauth import MCPOAuthService, OAuthError
+from reportify.modules.mcp.oauth import CLIENT_SECRET_NAME, MCPOAuthService, OAuthError
 from reportify.modules.mcp.schemas import (
     DiscoveryResult,
     GrantRequest,
@@ -82,6 +83,22 @@ class MCPHub:
                 await session.flush()
                 secret_id = secret.id
 
+            oauth_metadata: dict[str, object] = {}
+            if payload.auth_type == "oauth" and payload.oauth_client_id:
+                oauth_metadata["client_id"] = payload.oauth_client_id
+            if payload.oauth_client_secret is not None:
+                encrypted = self._secret_service.encrypt(
+                    payload.oauth_client_secret.get_secret_value()
+                )
+                session.add(
+                    Secret(
+                        name=CLIENT_SECRET_NAME.format(slug=payload.slug),
+                        ciphertext=encrypted.ciphertext,
+                        nonce=encrypted.nonce,
+                        key_version=encrypted.key_version,
+                    )
+                )
+
             server = await mcp_repo.create_server(
                 session,
                 name=payload.name,
@@ -90,6 +107,7 @@ class MCPHub:
                 url=payload.url,
                 auth_type=payload.auth_type,
                 secret_id=secret_id,
+                oauth_metadata=oauth_metadata,
                 headers=payload.headers,
                 options=payload.options.model_dump(),
                 enabled=payload.enabled,
@@ -154,8 +172,51 @@ class MCPHub:
                     secret.nonce = encrypted.nonce
                     secret.key_version = encrypted.key_version
 
+            if payload.oauth_client_id is not None or payload.oauth_client_secret is not None:
+                effective = payload.auth_type or server.auth_type
+                if effective != "oauth":
+                    raise InvalidArgument("oauth client fields require auth_type=oauth")
+                metadata = dict(server.oauth_metadata or {})
+                if payload.oauth_client_id is not None:
+                    metadata["client_id"] = payload.oauth_client_id
+                if payload.oauth_client_secret is not None:
+                    if not metadata.get("client_id"):
+                        raise InvalidArgument(
+                            "oauth client secret requires a client id"
+                        )
+                    await self._upsert_client_secret(
+                        session,
+                        server.slug,
+                        payload.oauth_client_secret.get_secret_value(),
+                    )
+                fields["oauth_metadata"] = metadata
+
             server = await mcp_repo.update_server(session, server, **fields)
             return self._read(server)
+
+    async def _upsert_client_secret(
+        self,
+        session: AsyncSession,
+        slug: str,
+        value: str,
+    ) -> None:
+        encrypted = self._secret_service.encrypt(value)
+        secret = await session.scalar(
+            select(Secret).where(Secret.name == CLIENT_SECRET_NAME.format(slug=slug))
+        )
+        if secret is None:
+            session.add(
+                Secret(
+                    name=CLIENT_SECRET_NAME.format(slug=slug),
+                    ciphertext=encrypted.ciphertext,
+                    nonce=encrypted.nonce,
+                    key_version=encrypted.key_version,
+                )
+            )
+            return
+        secret.ciphertext = encrypted.ciphertext
+        secret.nonce = encrypted.nonce
+        secret.key_version = encrypted.key_version
 
     async def disable(self, server_id: UUID) -> MCPServerRead:
         """Soft delete: keep the row and audit trail, hide every tool."""
