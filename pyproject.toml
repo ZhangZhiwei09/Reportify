@@ -49,8 +49,6 @@ addopts = "-ra --basetemp=.pytest-tmp"
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
-# Scratch files dropped in the repository root are not part of the project.
-extend-exclude = [".douyin-port", "Underlying_Operations.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
