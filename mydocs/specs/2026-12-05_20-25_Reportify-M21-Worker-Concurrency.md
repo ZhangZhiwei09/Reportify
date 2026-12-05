@@ -188,7 +188,7 @@ tasks = [asyncio.create_task(worker.async_run()) for worker in workers]
 | 双 worker 集成 | `pytest tests/integration/test_worker_concurrency.py -q` | 1 passed（8 run succeeded、模型调用 8 次、最大重叠 ≥2、两 worker 均有完成、队列清零、每个 run 1 次 `run_started` + 1 次 `run_completed`） |
 | 静态检查 | `ruff check .` | `All checks passed!` |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `439 passed, 1 skipped in 135.43s` |
-| CI | PR #3 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47519260888`（PR #3） | `lint` / `image` success；`test` `440 passed, 2 warnings in 55.75s` |
 
 ## 10. Plan-Execution Diff
 
