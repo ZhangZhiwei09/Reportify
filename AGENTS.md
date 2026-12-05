@@ -1,7 +1,7 @@
 # AGENTS.md
 
 > Reportify 项目级 Agent 规则。所有会话开始前先读本文件，再读活跃 Spec。  
-> 最后更新：2026-11-21。
+> 最后更新：2026-12-05。
 
 ---
 
@@ -9,7 +9,7 @@
 
 Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入数据源或 MCP 工具，用自然语言提出分析需求，Agent 规划并调用工具，Python 完成确定性计算，最终生成带 ECharts 图表、指标口径与数据来源的静态 HTML 报告。
 
-当前阶段：**架构设计 V3 已完成，尚未开始实现。**
+当前阶段：**架构设计 V3 已完成，M0–M18 已实现**（数据层、Runtime、MCP/OAuth、报告、调度、记忆、清理/通知、worker 队列、上下文压缩、运维加固）。测试基线：422 passed / 1 skipped。
 
 ---
 
@@ -42,13 +42,13 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入�
 
 ## 4. 当前阶段边界
 
-**已完成**：`docs/architecture/` 下的 V3 设计文档（§1–§11 范围）与项目规则文件。
+**已完成**：`docs/architecture/` 下的 V3 设计文档（§1–§11 范围）、项目规则文件，以及 M0–M18 实现。
 
-**下一步**：为具体实现模块新建 Spec，经批准后编码。不要在未批准的情况下直接开始实现。
+**下一步**：按需补工程化与产品深度（CI、镜像构建验证、多 worker 压测、OAuth 设备码等），每一项仍先落 Spec 再编码。
 
 **范围约束**：
 
-- 只设计 `prompt.md` §1–§11；§12+（Memory、Context 压缩、Data Profiling、Analysis Engine、Report Engine、Report Revision、Scheduler）只保留最小接口契约。
+- 架构文档只覆盖 `prompt.md` §1–§11；§12+（Memory、Context 压缩、Analysis Engine、Report Engine、Report Revision、Scheduler）已实现，细节记录在 `mydocs/specs/`，不扩展为独立架构文档。
 - 不做多租户、RBAC、微服务、React/TypeScript 构建链。
 - 不允许 LLM 直接生成 SQL、Python、JavaScript 并执行。
 - 不允许任意命令执行；MVP 不启用 MCP stdio。

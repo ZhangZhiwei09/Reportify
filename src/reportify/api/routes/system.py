@@ -12,6 +12,7 @@ from reportify import __version__
 from reportify.api.deps import get_app_settings, get_engine
 from reportify.core.config import Settings
 from reportify.core.db import check_database
+from reportify.core.redis import check_redis
 
 router = APIRouter(prefix="/api/v1", tags=["system"])
 
@@ -22,12 +23,27 @@ async def health() -> dict[str, str]:
 
 
 @router.get("/ready")
-async def ready(engine: AsyncEngine = Depends(get_engine)) -> JSONResponse:
+async def ready(
+    engine: Annotated[AsyncEngine, Depends(get_engine)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> JSONResponse:
+    """Readiness: PostgreSQL always, Redis only when the queue is enabled."""
     database_ok = await check_database(engine)
-    return JSONResponse(
-        status_code=200 if database_ok else 503,
-        content={"status": "ready" if database_ok else "not_ready"},
-    )
+    redis_ok: bool | None = None
+    if settings.queue_enabled:
+        redis_ok = (
+            await check_redis(str(settings.redis_url))
+            if settings.redis_url is not None
+            else False
+        )
+    healthy = database_ok and redis_ok is not False
+    payload: dict[str, Any] = {
+        "status": "ready" if healthy else "not_ready",
+        "database": database_ok,
+    }
+    if redis_ok is not None:
+        payload["redis"] = redis_ok
+    return JSONResponse(status_code=200 if healthy else 503, content=payload)
 
 
 @router.get("/config")

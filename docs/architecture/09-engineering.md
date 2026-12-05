@@ -210,10 +210,11 @@ class Settings(BaseSettings):
 
 ```text
 docker compose services:
-  api       -> uvicorn reportify.main:app     # 管理台/API/SSE/调度 tick/清理
-  worker    -> arq reportify.workers.arq_settings.WorkerSettings   # 执行 queued run（M13）
   postgres  -> postgres:16
   redis     -> redis:7                        # 队列 + 事件 fan-out
+  migrate   -> alembic upgrade head           # 一次性；api/worker 等它成功
+  api       -> uvicorn reportify.main:app     # 管理台/API/SSE/调度 tick/清理
+  worker    -> arq reportify.workers.arq_settings.WorkerSettings   # 执行 queued run（M13）
 volumes:
   reportify_pg
   reportify_redis
@@ -222,7 +223,7 @@ volumes:
 ```
 
 > 单机本地开发可以只跑 `api`（`REPORTIFY_QUEUE_ENABLED=false`，进程内执行）；
-> Compose 中 api 与 worker 都设为 `true`，API 只建 Run 并入队。
+> Compose 中 api 与 worker 都设为 `true`，API 只建 Run 并入队；迁移由 `migrate` 服务在两者启动前完成。
 
 要求：
 
@@ -274,7 +275,7 @@ Langfuse 通过 OTLP 接入属于可选验证项，不作为默认依赖。
 | M3 MCP | Hub、发现、授权、审计、Toolset 集成 | Fake Server 上完成发现/调用/拒绝/超时 |
 | M4 配置与交付 | Skills/Templates、8 个视图、Docker Compose、OTel | 本地一键启动；配置变更生效；文档与实现一致 |
 
-**进度（2026-12-03）**：M0–M17 已实现（418 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
+**进度（2026-12-05）**：M0–M18 已实现（422 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
 M5 补齐了 07 契约的最后三处（审批、Workspace API 与审计、`/config`）；M6 补齐 Analysis Engine 的
 5 个 `builtin_analysis` 工具；M7 用**单文件 ECharts 渲染器**替换了占位报告（内联 ECharts 5.5.0）；
 M8 增加 `schedule` 表、Cron 解析、进程内 tick、`/schedules` API 与无人值守运行语义；
@@ -286,9 +287,10 @@ M13 增加 `bootstrap` 统一装配、ARQ worker（`run_task`）、Redis 事件 
 M14 增加历史字符预算与确定性摘要压缩；
 M15 增加 MCP OAuth 2.1（发现、动态注册、PKCE、token 加密存储与刷新）；
 M16 补齐跨进程审批续跑（`resume_run`）与取消轮询；
-M17 支持预注册 OAuth 私有 client（client_id + 加密 client_secret）。
-未做：真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`。
-`docker-compose.yml` 含 api/worker/postgres/redis 四个服务。
+M17 支持预注册 OAuth 私有 client（client_id + 加密 client_secret）；
+M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一次性 `migrate` 服务。
+未做：真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`；CI 与镜像构建验证（环境受限）。
+`docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。
 

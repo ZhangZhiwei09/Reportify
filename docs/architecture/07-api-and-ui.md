@@ -184,7 +184,7 @@
 | GET | `/reports/{id}/diff` | 与上一版（或 `?against=<id>`）的结构化差异 |
 | GET | `/reports/{id}/download` | 下载 HTML（路径校验） |
 | GET | `/health` | 存活 |
-| GET | `/ready` | 依赖就绪（PG/Redis） |
+| GET | `/ready` | 依赖就绪（PG；启用队列时含 Redis），响应含 `database` / `redis` 分项 |
 | GET | `/config` | 非敏感能力与版本 |
 
 ### 5.6 长期记忆（M10）

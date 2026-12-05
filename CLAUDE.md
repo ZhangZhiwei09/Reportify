@@ -1,13 +1,13 @@
 # CLAUDE.md
 
 > Claude Code 项目入口。完整规则见 [AGENTS.md](AGENTS.md)；两者冲突时以 `AGENTS.md` 与最新 Spec 为准。  
-> 最后更新：2026-11-21。
+> 最后更新：2026-12-05。
 
 ---
 
 ## 项目
 
-Reportify：通用型 AI 数据分析与可视化 Agent 平台。当前处于**架构设计 V3 完成、尚未实现**的阶段。
+Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M17 已实现（数据层、Runtime、MCP/OAuth、报告与版本链、调度、记忆、清理/通知、worker 队列、上下文压缩）。测试基线 418 passed / 1 skipped。
 
 ## 必读
 
@@ -27,7 +27,7 @@ Reportify：通用型 AI 数据分析与可视化 Agent 平台。当前处于**�
 
 ## 边界
 
-- 只设计 `prompt.md` §1–§11；§12+ 仅最小接口契约。
+- 架构文档只覆盖 `prompt.md` §1–§11；§12+ 已实现，细节在 `mydocs/specs/`，不扩展为独立架构文档。
 - 不做多租户、RBAC、微服务、React/TypeScript。
 - LLM 不生成可执行 SQL/Python/JS；数据源默认只读；工具默认拒绝。
 - 不启用 MCP stdio；不执行用户脚本。

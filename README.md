@@ -1,6 +1,6 @@
 # Reportify
 
-通用型 AI 数据分析与可视化 Agent 平台。M0–M17 已实现：数据层、Agent Runtime、MCP（OAuth 2.1，支持私有 client）、
+通用型 AI 数据分析与可视化 Agent 平台。M0–M18 已实现：数据层、Agent Runtime、MCP（OAuth 2.1，支持私有 client）、
 Workspace/Skills/Templates、分析引擎、单文件 ECharts 报告与版本链、定时任务、长期记忆、清理与通知、
 可选 ARQ worker 队列（含跨进程审批与取消）与上下文压缩。
 

@@ -58,7 +58,15 @@ def test_dockerignore_excludes_local_state() -> None:
 
 def test_compose_declares_the_expected_services() -> None:
     services = COMPOSE["services"]
-    assert set(services) == {"api", "worker", "postgres", "redis"}
+    assert set(services) == {"migrate", "api", "worker", "postgres", "redis"}
+
+
+def test_migrate_runs_before_api_and_worker() -> None:
+    migrate = COMPOSE["services"]["migrate"]
+    assert migrate["command"] == ["alembic", "upgrade", "head"]
+    for name in ("api", "worker"):
+        dependency = COMPOSE["services"][name]["depends_on"]["migrate"]
+        assert dependency["condition"] == "service_completed_successfully"
 
 
 def test_worker_runs_the_arq_entrypoint() -> None:
@@ -76,6 +84,7 @@ def test_api_waits_for_healthy_dependencies() -> None:
     depends = api["depends_on"]
     assert depends["postgres"]["condition"] == "service_healthy"
     assert depends["redis"]["condition"] == "service_healthy"
+    assert depends["migrate"]["condition"] == "service_completed_successfully"
 
 
 def test_api_is_bound_to_loopback_only() -> None:
