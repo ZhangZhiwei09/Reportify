@@ -160,7 +160,7 @@
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `439 passed, 1 skipped in 133.80s`（与格式化前完全一致） |
 | CI 首轮失败 | run `47519960879` 的 `test` job | `1 failed`：`assert 7 == 8`（`jobs_complete` 滞后），其余 439 passed |
 | 竞态修复后 | `pytest tests/integration/test_worker_concurrency.py -q` ×3 | 3 次均 `1 passed`（2.4–2.6s） |
-| CI | PR #4 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47520259634`（PR #4） | `lint` / `image` success；`test` `440 passed, 2 warnings in 74.21s` |
 
 ## 10. Plan-Execution Diff
 
