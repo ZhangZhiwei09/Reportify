@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from reportify.db.models import ToolCallAudit, ToolDefinition, ToolGrant
@@ -43,9 +44,15 @@ async def upsert_definition(
     requires_approval: bool,
     output_schema: dict[str, Any] | None = None,
 ) -> ToolDefinition:
-    existing = await get_definition_by_name(session, name)
-    if existing is None:
-        definition = ToolDefinition(
+    """Create or refresh a definition atomically (M21).
+
+    Two workers booting together both call ``sync_builtins``; a select-then-insert
+    raced on ``uq_tool_definition_name`` and killed one of them, so the write is a
+    single ``INSERT … ON CONFLICT (name) DO UPDATE``.
+    """
+    statement = (
+        pg_insert(ToolDefinition)
+        .values(
             name=name,
             kind=kind,
             display_name=display_name,
@@ -57,19 +64,24 @@ async def upsert_definition(
             enabled=True,
             discovered_at=datetime.now(UTC),
         )
-        session.add(definition)
-    else:
-        definition = existing
-        definition.kind = kind
-        definition.display_name = display_name
-        definition.description = description
-        definition.input_schema = input_schema
-        definition.output_schema = output_schema
-        definition.risk_level = risk_level
-        definition.requires_approval = requires_approval
-        definition.enabled = True
+        .on_conflict_do_update(
+            index_elements=[ToolDefinition.name],
+            set_={
+                "kind": kind,
+                "display_name": display_name,
+                "description": description,
+                "input_schema": input_schema,
+                "output_schema": output_schema,
+                "risk_level": risk_level,
+                "requires_approval": requires_approval,
+                "enabled": True,
+                "updated_at": func.now(),
+            },
+        )
+        .returning(ToolDefinition)
+    )
+    definition = (await session.execute(statement)).scalar_one()
     await session.commit()
-    await session.refresh(definition)
     return definition
 
 
@@ -106,15 +118,10 @@ async def upsert_grant(
     risk_acknowledged: bool = False,
     granted_by: str = "local",
 ) -> ToolGrant:
-    existing = await session.scalar(
-        select(ToolGrant).where(
-            ToolGrant.tool_definition_id == tool_definition_id,
-            ToolGrant.scope == scope,
-            ToolGrant.scope_id.is_(None) if scope_id is None else ToolGrant.scope_id == scope_id,
-        )
-    )
-    if existing is None:
-        grant = ToolGrant(
+    """Create or update a grant atomically (M21); see ``upsert_definition``."""
+    statement = (
+        pg_insert(ToolGrant)
+        .values(
             tool_definition_id=tool_definition_id,
             scope=scope,
             scope_id=scope_id,
@@ -122,14 +129,22 @@ async def upsert_grant(
             risk_acknowledged=risk_acknowledged,
             granted_by=granted_by,
         )
-        session.add(grant)
-    else:
-        grant = existing
-        grant.allowed = allowed
-        grant.risk_acknowledged = risk_acknowledged
-        grant.granted_by = granted_by
+        .on_conflict_do_update(
+            index_elements=[
+                ToolGrant.tool_definition_id,
+                ToolGrant.scope,
+                ToolGrant.scope_id,
+            ],
+            set_={
+                "allowed": allowed,
+                "risk_acknowledged": risk_acknowledged,
+                "granted_by": granted_by,
+            },
+        )
+        .returning(ToolGrant)
+    )
+    grant = (await session.execute(statement)).scalar_one()
     await session.commit()
-    await session.refresh(grant)
     return grant
 
 

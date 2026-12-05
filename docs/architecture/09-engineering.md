@@ -197,6 +197,7 @@ class Settings(BaseSettings):
 | 契约 | API 错误模型、SSE 事件 schema、Report Schema | pytest + JSON Schema |
 | Agent | 用测试模型或 Fake Model 驱动工具循环，不调用真实 DeepSeek | PydanticAI 测试能力（以实际版本 API 为准） |
 | MCP | 本地 Fake MCP Server：发现、调用、超时、错误语义 | FastMCP 测试 Server |
+| 并发 | 双 arq worker 消费同一队列、并发 `sync_builtins` | pytest + 真实 Redis + PostgreSQL |
 | 端到端（可选） | 创建会话 → 运行 → 事件 → 报告引用 | Compose + Playwright（可选，不阻塞 MVP） |
 
 要求：
@@ -204,6 +205,7 @@ class Settings(BaseSettings):
 - CI 默认不访问外网、不调用真实 LLM。
 - 安全相关模块（SSRF、授权、查询构造、脱敏）必须有负面用例。
 - 迁移必须有升级测试；禁止只改模型不写迁移。
+- 并发写入（工具注册表 upsert、worker 启动）必须幂等，允许多副本同时启动（M21）。
 - 覆盖率目标：核心安全与 Runtime ≥70%，整体不设硬指标。
 
 ### 8.1 持续集成（M19/M20）
@@ -316,8 +318,10 @@ M16 补齐跨进程审批续跑（`resume_run`）与取消轮询；
 M17 支持预注册 OAuth 私有 client（client_id + 加密 client_secret）；
 M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一次性 `migrate` 服务；
 M19 增加 GitHub Actions CI（`lint` + 真实 PostgreSQL/Redis 上的全量测试）与 PR 契约模板；
-M20 让 migrate/api/worker 共享一个镜像，并在 CI 中构建镜像、起 Compose 栈、以 `/ready` 冒烟。
-未做：真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`；`ruff format` 全仓统一。
+M20 让 migrate/api/worker 共享一个镜像，并在 CI 中构建镜像、起 Compose 栈、以 `/ready` 冒烟；
+M21 把工具注册表 upsert 改为 `ON CONFLICT` 原子写，并用两个真实 arq worker 验证「同一队列、
+恰好执行一次、可并发重叠」。
+未做：跨机器多 worker 压测；OAuth 设备码与 `private_key_jwt`；`ruff format` 全仓统一。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。
