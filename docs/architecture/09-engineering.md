@@ -204,6 +204,24 @@ class Settings(BaseSettings):
 - 迁移必须有升级测试；禁止只改模型不写迁移。
 - 覆盖率目标：核心安全与 Runtime ≥70%，整体不设硬指标。
 
+### 8.1 持续集成（M19）
+
+`.github/workflows/ci.yml` 在 push 到 `main`、开 PR 与手动触发时执行两个并行 job：
+
+| job | 内容 |
+| --- | --- |
+| `lint` | `uv sync --frozen` + `ruff check .` |
+| `test` | 真实 `postgres:16` / `redis:7` service 容器 + 全量 `pytest -q` |
+
+约束：
+
+- 固定 `ubuntu-24.04`、Python `3.12`、uv `0.11.19`，与 `Dockerfile` 的 `uv==` 版本一致；
+  版本漂移由 `tests/unit/test_ci_workflow.py` 拦截。
+- 权限只有 `contents: read`；不使用仓库 secrets，不访问真实 LLM 与 MCP 端点。
+- 集成测试自己执行 `alembic upgrade head` 并清理数据，工作流不重复迁移。
+- `ruff format` 尚未纳入 CI：全仓统一格式化会重排大量文件，单独立项。
+- 每个阶段的 PR 需附带 Spec 与验证证据（`.github/PULL_REQUEST_TEMPLATE.md`）。
+
 ---
 
 ## 9. Docker 与部署
@@ -275,7 +293,7 @@ Langfuse 通过 OTLP 接入属于可选验证项，不作为默认依赖。
 | M3 MCP | Hub、发现、授权、审计、Toolset 集成 | Fake Server 上完成发现/调用/拒绝/超时 |
 | M4 配置与交付 | Skills/Templates、8 个视图、Docker Compose、OTel | 本地一键启动；配置变更生效；文档与实现一致 |
 
-**进度（2026-12-05）**：M0–M18 已实现（422 项测试 + 真实进程），Spec 见 `mydocs/specs/`。
+**进度（2026-12-05）**：M0–M19 已实现（本机 433 项测试通过 + CI，Spec 见 `mydocs/specs/`）。
 M5 补齐了 07 契约的最后三处（审批、Workspace API 与审计、`/config`）；M6 补齐 Analysis Engine 的
 5 个 `builtin_analysis` 工具；M7 用**单文件 ECharts 渲染器**替换了占位报告（内联 ECharts 5.5.0）；
 M8 增加 `schedule` 表、Cron 解析、进程内 tick、`/schedules` API 与无人值守运行语义；
@@ -288,8 +306,10 @@ M14 增加历史字符预算与确定性摘要压缩；
 M15 增加 MCP OAuth 2.1（发现、动态注册、PKCE、token 加密存储与刷新）；
 M16 补齐跨进程审批续跑（`resume_run`）与取消轮询；
 M17 支持预注册 OAuth 私有 client（client_id + 加密 client_secret）；
-M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一次性 `migrate` 服务。
-未做：真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`；CI 与镜像构建验证（环境受限）。
+M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一次性 `migrate` 服务；
+M19 增加 GitHub Actions CI（`lint` + 真实 PostgreSQL/Redis 上的全量测试）与 PR 契约模板。
+未做：镜像构建验证（M20）；真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`；
+`ruff format` 全仓统一。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。
