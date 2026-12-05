@@ -37,7 +37,10 @@
 **In**：格式化 101 个文件、CI 格式步骤、契约测试、文档与规则文件。
 
 **Out**：修改 `pyproject.toml` 的格式选项；引入 black/isort/pre-commit；调整 lint 规则集；
-重排 Markdown/JSON/YAML；历史提交改写。
+重排 Markdown 正文/JSON/YAML；历史提交改写。
+
+> 注：`ruff format` 会顺带格式化 Markdown 里的 Python 代码块（见 §3），这部分属于本次执行结果，
+> 不在「重排正文」范围内。
 
 ---
 
@@ -50,6 +53,7 @@
 | `pyproject.toml` 已设置 `line-length = 100`、`quote-style = "double"` | 规则已定，只是没执行 | 不需要改配置 |
 | M19 计划里已把格式化列为「另立里程碑」 | 与本阶段一致 | 补上欠账 |
 | `ruff format` 只改排版（换行、括号、尾逗号、引号），不改语义 | 可由测试证明 | 重排后跑全量 pytest |
+| ruff 0.17.6 的 `ruff format` 也会格式化 Markdown 中的 Python 代码块 | 18 个 `mydocs/specs/*.md` 的示例代码被重排 | 与 `ruff format --check .` 的行为一致，需在 Spec 里记录 |
 
 来源：本机 `uv run ruff format --check .`（2026-12-05 20:25，ruff 版本随 `uv.lock`）、
 `pyproject.toml`。
@@ -136,6 +140,7 @@
 | # | 动作 | 结果 |
 | --- | --- | --- |
 | 1 | 全仓格式化 | `uv run ruff format .` → `101 files reformatted, 152 files left unchanged`；复检 `253 files already formatted` |
+| 2 | 文档代码块 | ruff 0.17.6 同时重排了 18 个 Spec 的 Python 示例（共 +331/−35 行，含新增本 Spec） |
 | 2 | CI | `lint` job 增加 `uv run --no-sync ruff format --check .` |
 | 3 | 契约测试 | `test_lint_job_runs_ruff` 同时断言 `ruff check .` 与 `ruff format --check .`（12 条仍全过） |
 | 4 | 文档 | 09 §8.1/§12、`docs/architecture/README.md`、README、AGENTS/CLAUDE |
@@ -157,8 +162,8 @@
 
 | 项 | 计划 | 实际 | 原因 |
 | --- | --- | --- | --- |
-| 重排文件数 | 预估约 101 | 101 | 与 `--check` 的统计一致 |
-| 配置调整 | 无 | 无 | `line-length` / `quote-style` 已满足需要 |
+| 重排文件数 | 预估约 101 | 101 个 `.py` + 18 个 Markdown | 与 `--check` 的统计一致 |
+| Markdown 代码块 | 计划外 | 18 个 Spec 的示例代码被重排 | ruff 0.17.6 会格式化 Markdown 内的 Python 代码块 |
 | 测试数量 | 保持 439 | 439 | 仅排版变化 |
 
 ## 11. Review Verdict
