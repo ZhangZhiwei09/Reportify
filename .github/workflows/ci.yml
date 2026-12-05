@@ -1,0 +1,84 @@
+name: CI
+
+# Stage gate for every change: lint plus the full suite against real Postgres and
+# Redis service containers (09 §8). The workflow never talks to the real LLM or to
+# MCP endpoints, and it does not read repository secrets.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  # Keep in sync with the `uv==` pin in the Dockerfile.
+  # `tests/unit/test_ci_workflow.py` fails when the two drift apart.
+  UV_VERSION: "0.11.19"
+
+jobs:
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Ruff
+        run: uv run --no-sync ruff check .
+
+  test:
+    name: test (postgres + redis)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: reportify
+          POSTGRES_PASSWORD: reportify
+          POSTGRES_DB: reportify
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U reportify -d reportify"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - "6379:6379"
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      REPORTIFY_TEST_DATABASE_URL: postgresql+asyncpg://reportify:reportify@127.0.0.1:5432/reportify
+      REPORTIFY_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      # The integration fixtures run `alembic upgrade head` themselves, so the
+      # workflow only has to provide an empty database.
+      - name: Test
+        run: uv run --no-sync pytest -q
