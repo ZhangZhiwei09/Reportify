@@ -56,7 +56,7 @@ def test_superseded_runs_are_cancelled() -> None:
 
 def test_jobs_are_pinned_and_bounded() -> None:
     jobs = WORKFLOW["jobs"]
-    assert set(jobs) == {"lint", "test"}
+    assert set(jobs) == {"lint", "test", "image"}
     for name, job in jobs.items():
         assert job["runs-on"] == "ubuntu-24.04", name
         assert job["timeout-minutes"] > 0, name
@@ -103,6 +103,17 @@ def test_uv_pin_matches_the_dockerfile() -> None:
     assert WORKFLOW["env"]["UV_VERSION"] == match.group(1)
     assert 'requires-python = ">=3.12"' in PYPROJECT
     assert WORKFLOW["env"]["PYTHON_VERSION"] == "3.12"
+
+
+def test_image_job_builds_and_smokes_the_stack() -> None:
+    scripts = "\n".join(_run_scripts("image"))
+    assert "docker compose build" in scripts
+    assert "docker compose up -d" in scripts
+    assert "/api/v1/ready" in scripts
+    assert "docker compose logs" in scripts
+    cleanup = [step for step in _job_steps("image") if "down -v" in step.get("run", "")]
+    assert cleanup, "the image job must tear the stack down"
+    assert cleanup[0].get("if") == "always()"
 
 
 def test_pull_request_template_requests_spec_and_evidence() -> None:

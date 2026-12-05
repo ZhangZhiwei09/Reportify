@@ -23,6 +23,7 @@ services:
       retries: 10
 
   migrate:
+    image: ${REPORTIFY_IMAGE:-reportify:local}
     build: .
     command: ["alembic", "upgrade", "head"]
     environment:
@@ -36,6 +37,7 @@ services:
         condition: service_healthy
 
   api:
+    image: ${REPORTIFY_IMAGE:-reportify:local}
     build: .
     environment:
       REPORTIFY_APP_ENV: prod
@@ -68,6 +70,7 @@ services:
         condition: service_completed_successfully
 
   worker:
+    image: ${REPORTIFY_IMAGE:-reportify:local}
     build: .
     command: ["arq", "reportify.workers.arq_settings.WorkerSettings"]
     environment:
