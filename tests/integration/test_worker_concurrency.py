@@ -3,7 +3,7 @@
 ``test_queue_launcher`` calls ``run_task`` directly, so it never exercises a
 worker loop. Here two ``arq.worker.Worker`` instances boot at the same time
 (each builds its own service graph), drain one queue and must finish every run
-exactly once â€” the multi-worker contract the compose file implies.
+exactly once — the multi-worker contract the compose file implies.
 """
 
 from __future__ import annotations
@@ -47,13 +47,13 @@ def _slow_model(starts: list[float]) -> FunctionModel:
     async def _function(messages, info: AgentInfo) -> ModelResponse:
         starts.append(time.monotonic())
         await asyncio.sleep(MODEL_DELAY)
-        return ModelResponse(parts=[TextPart(content="å®Œæˆã€‚")])
+        return ModelResponse(parts=[TextPart(content="完成。")])
 
     async def _stream(messages, info: AgentInfo):
         # The runtime streams events, so FunctionModel needs both callables.
         starts.append(time.monotonic())
         await asyncio.sleep(MODEL_DELAY)
-        yield "å®Œæˆã€‚"
+        yield "完成。"
 
     return FunctionModel(_function, stream_function=_stream, model_name="slow-scripted")
 
@@ -62,14 +62,14 @@ async def _seed_run(session_factory, index: int) -> RunRequest:
     async with session_factory() as session:
         conversation = await conversations_repo.create_conversation(session, title=f"load-{index}")
         task = await tasks_repo.create_task(
-            session, conversation_id=conversation.id, goal=f"å¹¶å‘ä»»åŠ¡ {index}"
+            session, conversation_id=conversation.id, goal=f"并发任务 {index}"
         )
         message = await conversations_repo.append_message(
             session,
             conversation.id,
             role="user",
             message_type="user_message",
-            content=f"å¹¶å‘ä»»åŠ¡ {index}",
+            content=f"并发任务 {index}",
             task_id=task.id,
         )
     return RunRequest(
@@ -79,21 +79,34 @@ async def _seed_run(session_factory, index: int) -> RunRequest:
     )
 
 
-async def _wait_for_runs(
+async def _wait_for_completion(
     session_factory,
     run_ids: list[UUID],
+    workers: list[Worker],
+    pool,
+    queue_name: str,
     *,
     wait_seconds: float = 60.0,
-) -> list[str]:
+) -> tuple[list[str], int]:
+    """Wait for DB state *and* arq bookkeeping: its counters lag the run rows."""
     deadline = time.monotonic() + wait_seconds
     statuses: list[str] = []
+    completed = 0
     while time.monotonic() < deadline:
         async with session_factory() as session:
             statuses = [(await tasks_repo.get_run(session, run_id)).status for run_id in run_ids]
-        if all(status in TERMINAL_RUN_STATUSES for status in statuses):
-            return statuses
+        completed = sum(worker.jobs_complete for worker in workers)
+        if (
+            all(status in TERMINAL_RUN_STATUSES for status in statuses)
+            and completed == len(run_ids)
+            and await pool.zcard(queue_name) == 0
+        ):
+            return statuses, completed
         await asyncio.sleep(0.05)
-    raise AssertionError(f"runs never finished; last statuses={statuses}")
+    raise AssertionError(
+        f"workers did not finish: statuses={statuses} completed={completed} "
+        f"queue={await pool.zcard(queue_name)}"
+    )
 
 
 def _max_overlap(starts: list[float]) -> int:
@@ -153,11 +166,14 @@ async def test_two_workers_drain_the_queue_exactly_once(
         # used to collide on `uq_tool_definition_name` (M21 fix).
         tasks = [asyncio.create_task(worker.async_run()) for worker in workers]
 
-        statuses = await _wait_for_runs(session_factory, run_ids)
+        statuses, completed = await _wait_for_completion(
+            session_factory, run_ids, workers, pool, queue_name
+        )
+
         assert statuses == ["succeeded"] * RUNS
+        assert completed == RUNS
         assert len(starts) == RUNS
         assert _max_overlap(starts) >= 2
-        assert sum(worker.jobs_complete for worker in workers) == RUNS
         assert all(worker.jobs_complete >= 1 for worker in workers), [
             worker.jobs_complete for worker in workers
         ]

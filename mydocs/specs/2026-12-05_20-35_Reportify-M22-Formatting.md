@@ -145,7 +145,9 @@
 | 3 | 契约测试 | `test_lint_job_runs_ruff` 同时断言 `ruff check .` 与 `ruff format --check .`（12 条仍全过） |
 | 4 | 文档 | 09 §8.1/§12、`docs/architecture/README.md`、README、AGENTS/CLAUDE |
 | 5 | 验证 | `ruff check` + `format --check` 通过；全量 439 passed + 1 skipped（与 M21 一致） |
-| 6 | PR | 分支 `chore/m22-format` → PR #4 → 三个 job → squash 合并 |
+| 6 | CI 首轮 | `test` job 失败：M21 并发用例 `assert 7 == 8`（`jobs_complete` 计数滞后于 DB 状态） |
+| 7 | 修复竞态 | 该用例改为同时等待「DB 终态 + arq 计数 + 队列清空」三者一致；本机连跑 3 次通过 |
+| 8 | PR | 分支 `chore/m22-format` → PR #4 → 三个 job → squash 合并 |
 
 ## 9. Verification Evidence
 
@@ -156,6 +158,8 @@
 | 静态检查 | `uv run ruff check .` | `All checks passed!` |
 | 契约测试 | `pytest tests/unit/test_ci_workflow.py -q` | `12 passed` |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `439 passed, 1 skipped in 133.80s`（与格式化前完全一致） |
+| CI 首轮失败 | run `47519960879` 的 `test` job | `1 failed`：`assert 7 == 8`（`jobs_complete` 滞后），其余 439 passed |
+| 竞态修复后 | `pytest tests/integration/test_worker_concurrency.py -q` ×3 | 3 次均 `1 passed`（2.4–2.6s） |
 | CI | PR #4 的 `lint` / `test` / `image` | 待填 |
 
 ## 10. Plan-Execution Diff
@@ -164,6 +168,7 @@
 | --- | --- | --- | --- |
 | 重排文件数 | 预估约 101 | 101 个 `.py` + 18 个 Markdown | 与 `--check` 的统计一致 |
 | Markdown 代码块 | 计划外 | 18 个 Spec 的示例代码被重排 | ruff 0.17.6 会格式化 Markdown 内的 Python 代码块 |
+| 并发用例 | 不在计划内 | 修复 M21 用例的完成计数竞态 | CI 首轮暴露 `assert 7 == 8`，本地 Windows 未复现 |
 | 测试数量 | 保持 439 | 439 | 仅排版变化 |
 
 ## 11. Review Verdict
