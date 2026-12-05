@@ -9,7 +9,7 @@
 
 Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入数据源或 MCP 工具，用自然语言提出分析需求，Agent 规划并调用工具，Python 完成确定性计算，最终生成带 ECharts 图表、指标口径与数据来源的静态 HTML 报告。
 
-当前阶段：**架构设计 V3 已完成，M0–M19 已实现**（数据层、Runtime、MCP/OAuth、报告、调度、记忆、清理/通知、worker 队列、上下文压缩、运维加固、CI）。测试基线：433 passed + 1 skipped（Windows 本机，无 symlink 权限；CI 在 Ubuntu 上跑同一套用例）。
+当前阶段：**架构设计 V3 已完成，M0–M19 已实现**（数据层、Runtime、MCP/OAuth、报告、调度、记忆、清理/通知、worker 队列、上下文压缩、运维加固、CI）。测试基线：433 passed + 1 skipped（Windows 本机，无 symlink 权限）；CI（Ubuntu）434 passed。
 
 ---
 
