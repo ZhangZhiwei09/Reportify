@@ -61,6 +61,13 @@ def test_compose_declares_the_expected_services() -> None:
     assert set(services) == {"migrate", "api", "worker", "postgres", "redis"}
 
 
+def test_migrate_api_and_worker_share_one_image() -> None:
+    images = {
+        COMPOSE["services"][name]["image"] for name in ("migrate", "api", "worker")
+    }
+    assert images == {"${REPORTIFY_IMAGE:-reportify:local}"}
+
+
 def test_migrate_runs_before_api_and_worker() -> None:
     migrate = COMPOSE["services"]["migrate"]
     assert migrate["command"] == ["alembic", "upgrade", "head"]

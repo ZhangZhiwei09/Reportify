@@ -29,7 +29,17 @@ uv run pytest
 ```
 
 CI（`.github/workflows/ci.yml`）在每次 push 与 PR 上执行同样的检查：`lint` job 跑 `ruff check`，
-`test` job 用真实 `postgres:16` + `redis:7` 服务容器跑全量 pytest。
+`test` job 用真实 `postgres:16` + `redis:7` 服务容器跑全量 pytest，`image` job 构建镜像、
+起 Compose 栈并轮询 `/api/v1/ready`。
+
+镜像与部署冒烟（需要 Docker）：
+
+```bash
+docker compose build
+docker compose up -d postgres redis migrate api
+curl http://127.0.0.1:8000/api/v1/ready
+docker compose down -v
+```
 
 ## 文档
 

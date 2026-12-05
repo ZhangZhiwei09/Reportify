@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import PostgresDsn, RedisDsn, SecretStr
+from pydantic import PostgresDsn, RedisDsn, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -103,6 +103,24 @@ class Settings(BaseSettings):
 
     # Observability. Unset means tracing is a no-op (09 §10).
     otel_exporter_otlp_endpoint: str | None = None
+
+    @field_validator(
+        "auth_token",
+        "deepseek_api_key",
+        "notify_webhook_url",
+        mode="before",
+    )
+    @classmethod
+    def _blank_secret_is_unset(cls, value: Any) -> Any:
+        """An empty env var (``FOO=``) means "not configured", not an empty secret.
+
+        Compose passes ``REPORTIFY_DEEPSEEK_API_KEY: ${REPORTIFY_DEEPSEEK_API_KEY:-}``
+        which expands to ``""``; without this the app would boot with an empty
+        DeepSeek key and crash instead of reporting ``model_not_configured``.
+        """
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @property
     def allow_loopback(self) -> bool:

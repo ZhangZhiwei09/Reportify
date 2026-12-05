@@ -156,6 +156,8 @@ class Settings(BaseSettings):
 
 - `.env` 不提交；`.env.example` 只含占位符。
 - `secret_key` 缺失时启动失败；生产环境禁止默认值。
+- 空白字符串视为未配置：Compose 的 `${FOO:-}` 展开为 `""` 时，`deepseek_api_key` /
+  `auth_token` / `notify_webhook_url` 等同于未设置（M20）。
 - 配置只从环境/文件读取，不从数据库读取密钥。
 - 所有超时、限制、模型名可配置，代码中只保留安全下限。
 
@@ -204,14 +206,15 @@ class Settings(BaseSettings):
 - 迁移必须有升级测试；禁止只改模型不写迁移。
 - 覆盖率目标：核心安全与 Runtime ≥70%，整体不设硬指标。
 
-### 8.1 持续集成（M19）
+### 8.1 持续集成（M19/M20）
 
-`.github/workflows/ci.yml` 在 push 到 `main`、开 PR 与手动触发时执行两个并行 job：
+`.github/workflows/ci.yml` 在 push 到 `main`、开 PR 与手动触发时执行三个并行 job：
 
 | job | 内容 |
 | --- | --- |
 | `lint` | `uv sync --frozen` + `ruff check .` |
 | `test` | 真实 `postgres:16` / `redis:7` service 容器 + 全量 `pytest -q` |
+| `image` | `docker compose build` → 起 migrate/api → 轮询 `/api/v1/ready` → 清理 |
 
 约束：
 
@@ -219,6 +222,7 @@ class Settings(BaseSettings):
   版本漂移由 `tests/unit/test_ci_workflow.py` 拦截。
 - 权限只有 `contents: read`；不使用仓库 secrets，不访问真实 LLM 与 MCP 端点。
 - 集成测试自己执行 `alembic upgrade head` 并清理数据，工作流不重复迁移。
+- `image` job 验证「镜像可构建 + 迁移顺序 + 就绪探针」；多 worker 并发留待 M21。
 - `ruff format` 尚未纳入 CI：全仓统一格式化会重排大量文件，单独立项。
 - 每个阶段的 PR 需附带 Spec 与验证证据（`.github/PULL_REQUEST_TEMPLATE.md`）。
 
@@ -246,6 +250,10 @@ volumes:
 要求：
 
 - 多阶段构建，运行镜像非 root。
+- `migrate` / `api` / `worker` 共享同一镜像 `reportify:local`（可用 `REPORTIFY_IMAGE` 覆盖），
+  `docker compose build` 只构建一次。
+- 空白环境变量视为未配置：`REPORTIFY_DEEPSEEK_API_KEY` 为空时 api 仍可启动，`/ready` 正常，
+  运行请求返回 `model_not_configured`。
 - `uv sync --frozen --no-dev`；依赖可复现。
 - 健康检查：`/health`、`/ready`；Compose 依赖 `condition: service_healthy`。
 - 默认只映射 `127.0.0.1:8000`；对外暴露需显式修改。
@@ -307,9 +315,9 @@ M15 增加 MCP OAuth 2.1（发现、动态注册、PKCE、token 加密存储与�
 M16 补齐跨进程审批续跑（`resume_run`）与取消轮询；
 M17 支持预注册 OAuth 私有 client（client_id + 加密 client_secret）；
 M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一次性 `migrate` 服务；
-M19 增加 GitHub Actions CI（`lint` + 真实 PostgreSQL/Redis 上的全量测试）与 PR 契约模板。
-未做：镜像构建验证（M20）；真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`；
-`ruff format` 全仓统一。
+M19 增加 GitHub Actions CI（`lint` + 真实 PostgreSQL/Redis 上的全量测试）与 PR 契约模板；
+M20 让 migrate/api/worker 共享一个镜像，并在 CI 中构建镜像、起 Compose 栈、以 `/ready` 冒烟。
+未做：真实多 worker 集群压测；OAuth 设备码与 `private_key_jwt`；`ruff format` 全仓统一。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。
