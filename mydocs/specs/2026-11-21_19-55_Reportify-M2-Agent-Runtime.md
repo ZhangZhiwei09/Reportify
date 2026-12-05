@@ -193,33 +193,48 @@
 ```python
 # core/errors.py
 class ApiError(Exception):
-    code: str                     # 稳定错误码
+    code: str  # 稳定错误码
     status_code: int
     detail: str
     retryable: bool = False
 
+
 # core/events.py
-EventType = Literal["run_started", "plan", "model_request", "tool_call", "tool_result",
-                    "usage", "approval_required", "report_generated", "run_completed", "error"]
+EventType = Literal[
+    "run_started",
+    "plan",
+    "model_request",
+    "tool_call",
+    "tool_result",
+    "usage",
+    "approval_required",
+    "report_generated",
+    "run_completed",
+    "error",
+]
+
 
 class EventPublisher:
     def __init__(self, session_factory, broker: EventBroker) -> None: ...
     async def publish(self, run_id: UUID, event_type: EventType, payload: dict) -> int: ...
     async def replay(self, run_id: UUID, after_sequence: int = 0) -> list[RunEventView]: ...
 
+
 class EventBroker:
     def subscribe(self, run_id: UUID) -> AsyncIterator[RunEventView]: ...
     def publish(self, event: RunEventView) -> None: ...
 
+
 # modules/tools/schemas.py
 class ToolSpec(BaseModel):
-    name: str                     # builtin.query_dataset
-    model_name: str               # query_dataset
+    name: str  # builtin.query_dataset
+    model_name: str  # query_dataset
     kind: Literal["builtin_data", "builtin_analysis", "report", "meta", "mcp"]
     risk_level: Literal["read", "write", "destructive"]
     requires_approval: bool
     display_name: str
     description: str
+
 
 @dataclass(frozen=True)
 class AuthorizationDecision:
@@ -227,29 +242,37 @@ class AuthorizationDecision:
     reason: Literal["granted", "denied", "needs_approval", "risk_unacknowledged", "unknown_tool"]
     effective_scope: Literal["task", "conversation", "global", "none"]
 
+
 # modules/tools/registry.py
 class ToolRegistry:
     async def sync_builtins(self, session) -> None: ...
     async def list_for_run(self, *, task_id, conversation_id) -> list[ToolSpec]: ...
-    async def authorize(self, name: str, args: dict, *, task_id, conversation_id) -> AuthorizationDecision: ...
+    async def authorize(
+        self, name: str, args: dict, *, task_id, conversation_id
+    ) -> AuthorizationDecision: ...
     def requires_approval(self, name: str) -> bool: ...
     def builtin_toolset(self, deps) -> FunctionToolset: ...
     async def record_call(self, audit: ToolCallAudit) -> None: ...
 
+
 # modules/runtime/runtime.py
 class AgentRuntime:
     async def start(self, request: RunRequest) -> UUID: ...
-    async def wait(self, run_id: UUID) -> RunOutcome: ...      # 测试用
+    async def wait(self, run_id: UUID) -> RunOutcome: ...  # 测试用
     async def cancel(self, run_id: UUID) -> bool: ...
     async def recover_stale_runs(self) -> int: ...
+
 
 # modules/runtime/context.py
 class ContextAssembler:
     async def build(self, task: AnalysisTask, workspace: WorkspaceSnapshot) -> ContextBundle: ...
 
+
 # modules/reports/service.py
 class ReportService:
-    async def generate(self, *, run_id: UUID, task_id: UUID, schema: ReportSchema) -> ReportRefView: ...
+    async def generate(
+        self, *, run_id: UUID, task_id: UUID, schema: ReportSchema
+    ) -> ReportRefView: ...
 ```
 
 ### 5.3 行为细节

@@ -25,9 +25,7 @@ def test_loop_dispatches_a_due_schedule(client_factory, settings, database_url) 
     original_list_for_run = client.app.state.tool_registry.list_for_run
 
     async def _with_gated_tool(*, task_id, conversation_id):  # noqa: ANN001
-        specs = await original_list_for_run(
-            task_id=task_id, conversation_id=conversation_id
-        )
+        specs = await original_list_for_run(task_id=task_id, conversation_id=conversation_id)
         return [
             *specs,
             ToolSpec(

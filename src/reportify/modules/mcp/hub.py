@@ -154,9 +154,7 @@ class MCPHub:
 
             if payload.token is not None:
                 encrypted = self._secret_service.encrypt(payload.token.get_secret_value())
-                secret = (
-                    await session.get(Secret, server.secret_id) if server.secret_id else None
-                )
+                secret = await session.get(Secret, server.secret_id) if server.secret_id else None
                 if secret is None:
                     secret = Secret(
                         name=f"mcp-server:{server.slug}",
@@ -181,9 +179,7 @@ class MCPHub:
                     metadata["client_id"] = payload.oauth_client_id
                 if payload.oauth_client_secret is not None:
                     if not metadata.get("client_id"):
-                        raise InvalidArgument(
-                            "oauth client secret requires a client id"
-                        )
+                        raise InvalidArgument("oauth client secret requires a client id")
                     await self._upsert_client_secret(
                         session,
                         server.slug,
@@ -405,9 +401,7 @@ class MCPHub:
             risk_level = payload.risk_level or definition.risk_level
             if payload.allowed and risk_level in {"write", "destructive"}:
                 if not payload.risk_acknowledged:
-                    raise ValidationFailed(
-                        "risk_acknowledged must be true to grant a write tool"
-                    )
+                    raise ValidationFailed("risk_acknowledged must be true to grant a write tool")
             definition.risk_level = risk_level
             await session.commit()
 

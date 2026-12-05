@@ -11,9 +11,7 @@ async def test_assembler_compresses_a_long_conversation(
     workspace_root,
 ) -> None:
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="long history"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="long history")
         task = await tasks_repo.create_task(
             session,
             conversation_id=conversation.id,
@@ -53,17 +51,13 @@ async def test_assembler_compresses_a_long_conversation(
     assert any("history compressed" in warning for warning in bundle.warnings)
 
     newest = bundle.message_history[-1]
-    newest_text = " ".join(
-        part.content for part in newest.parts if isinstance(part.content, str)
-    )
+    newest_text = " ".join(part.content for part in newest.parts if isinstance(part.content, str))
     assert "回答11" in newest_text
 
 
 async def test_short_history_is_not_compressed(session_factory, workspace_root) -> None:
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="short history"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="short history")
         task = await tasks_repo.create_task(
             session,
             conversation_id=conversation.id,

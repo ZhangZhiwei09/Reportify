@@ -82,9 +82,7 @@ async def test_data_source_api_flow(
 
 
 async def _secret_ciphertext(database_url: str, name: str) -> bytes:
-    dsn = make_url(database_url).set(drivername="postgresql").render_as_string(
-        hide_password=False
-    )
+    dsn = make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
     connection = await asyncpg.connect(dsn)
     try:
         value = await connection.fetchval(

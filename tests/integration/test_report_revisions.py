@@ -33,9 +33,7 @@ def _payload(
                     "series": [
                         {
                             "name": "count",
-                            "points": [
-                                {"x": f"k{index}", "y": index} for index in range(points)
-                            ],
+                            "points": [{"x": f"k{index}", "y": index} for index in range(points)],
                         }
                     ],
                     "definition": "按 status 分组计数",

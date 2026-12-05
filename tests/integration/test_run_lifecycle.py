@@ -73,9 +73,7 @@ def test_history_blob_is_persisted_and_reused(client_factory, database_url) -> N
 
     first = make_send_message(client, conversation_id, "第一轮")
     wait_for_run(client, first["run_id"])
-    second = make_send_message(
-        client, conversation_id, "第二轮", task_id=first["task_id"]
-    )
+    second = make_send_message(client, conversation_id, "第二轮", task_id=first["task_id"])
     wait_for_run(client, second["run_id"])
 
     rows = run_sql(
@@ -126,8 +124,7 @@ def test_tool_failure_is_reported_as_value_not_crash(client_factory, database_ur
 
     audits = run_sql(
         database_url,
-        "SELECT status, error_code, result_summary FROM tool_call_audit "
-        "WHERE run_id = :run_id",
+        "SELECT status, error_code, result_summary FROM tool_call_audit WHERE run_id = :run_id",
         run_id=sent["run_id"],
     )
     assert audits[0]["status"] == "failed"

@@ -143,9 +143,7 @@ class WorkspaceLoader:
 
         size = resolved.stat().st_size
         if size > self._max_file_bytes:
-            raise WorkspaceValidationError(
-                f"file exceeds {self._max_file_bytes} bytes: {path}"
-            )
+            raise WorkspaceValidationError(f"file exceeds {self._max_file_bytes} bytes: {path}")
 
         data = resolved.read_bytes()
         if b"\x00" in data:

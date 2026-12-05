@@ -42,15 +42,15 @@ Runtime 是**编排者**，不是计算者：它不实现统计、不生成 HTML
 ```python
 @dataclass
 class RuntimeDeps:
-    session: AsyncSession              # 本次 run 的 DB 会话
+    session: AsyncSession  # 本次 run 的 DB 会话
     run_id: UUID
     task: AnalysisTask
-    workspace: WorkspaceSnapshot       # SOUL/USER/AGENTS + skill index + template index
-    registry: ToolRegistry             # 工具过滤与授权
-    connectors: ConnectorRegistry      # 数据访问
-    mcp: MCPHubClient                  # MCP 连接与调用
-    events: EventPublisher             # 事件持久化 + SSE fan-out
-    clock: Clock                       # 可测试时间源
+    workspace: WorkspaceSnapshot  # SOUL/USER/AGENTS + skill index + template index
+    registry: ToolRegistry  # 工具过滤与授权
+    connectors: ConnectorRegistry  # 数据访问
+    mcp: MCPHubClient  # MCP 连接与调用
+    events: EventPublisher  # 事件持久化 + SSE fan-out
+    clock: Clock  # 可测试时间源
 ```
 
 Runtime 只依赖上述抽象；具体实现由应用层注入。任何模块都不得反向依赖 Runtime。
@@ -62,16 +62,16 @@ Runtime 只依赖上述抽象；具体实现由应用层注入。任何模块都
 ```python
 def build_agent(cfg: RuntimeConfig) -> Agent[RuntimeDeps, str]:
     model = OpenAIChatModel(
-        cfg.model_name,                              # deepseek-flash
+        cfg.model_name,  # deepseek-flash
         provider=DeepSeekProvider(api_key=cfg.api_key),
     )
     return Agent(
         model,
         deps_type=RuntimeDeps,
-        output_type=str,                             # 报告阶段按 run 覆盖为 ReportSchema
-        instructions=assemble_instructions,          # callable(ctx) -> str
+        output_type=str,  # 报告阶段按 run 覆盖为 ReportSchema
+        instructions=assemble_instructions,  # callable(ctx) -> str
         retries={"output": 2, "tools": 1},
-        tools=BUILTIN_TOOL_FUNCTIONS,                # 无状态内置工具
+        tools=BUILTIN_TOOL_FUNCTIONS,  # 无状态内置工具
         max_concurrency=cfg.max_concurrency,
         tool_timeout=cfg.tool_timeout,
         end_strategy="graceful",
@@ -185,8 +185,9 @@ class RunRequest:
 
 ```python
 class ContextAssembler:
-    async def build(self, task: AnalysisTask, conversation_id: UUID,
-                    workspace: WorkspaceSnapshot) -> ContextBundle: ...
+    async def build(
+        self, task: AnalysisTask, conversation_id: UUID, workspace: WorkspaceSnapshot
+    ) -> ContextBundle: ...
 ```
 
 `ContextBundle` 包含：
@@ -211,8 +212,9 @@ class ContextAssembler:
 
 ```python
 class MemoryService:
-    async def search(self, query: str, *, conversation_id: UUID | None = None,
-                     limit: int | None = None) -> list[MemoryItem]: ...
+    async def search(
+        self, query: str, *, conversation_id: UUID | None = None, limit: int | None = None
+    ) -> list[MemoryItem]: ...
 ```
 
 召回为**词面打分**（拉丁词 + 中文二元组），范围是本会话 + 全局；只注入与目标有共享 token 的条目，
@@ -283,7 +285,8 @@ mcp_toolsets = [
         tool_error_behavior="retry",
         cache_tools=True,
         include_instructions=False,
-    ).filtered(lambda ctx, td: registry.is_authorized(server.id, td.name, ctx.deps))
+    )
+    .filtered(lambda ctx, td: registry.is_authorized(server.id, td.name, ctx.deps))
     .approval_required(lambda ctx, td, args: registry.requires_approval(server.id, td.name))
     for server in registry.enabled_servers()
 ]

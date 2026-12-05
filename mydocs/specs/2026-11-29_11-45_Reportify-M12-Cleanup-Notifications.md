@@ -94,14 +94,23 @@
 
 ```python
 class NotificationService:
-    async def notify(self, *, kind: str, level: str, title: str, body: str = "",
-                     task_id: UUID | None = None, run_id: UUID | None = None,
-                     report_id: UUID | None = None,
-                     payload: dict[str, Any] | None = None) -> UUID: ...
+    async def notify(
+        self,
+        *,
+        kind: str,
+        level: str,
+        title: str,
+        body: str = "",
+        task_id: UUID | None = None,
+        run_id: UUID | None = None,
+        report_id: UUID | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> UUID: ...
     async def list(self, *, unread_only=False, limit=50, offset=0) -> list[NotificationRead]: ...
     async def unread_count(self) -> int: ...
     async def mark_read(self, notification_id: UUID) -> NotificationRead: ...
     async def mark_all_read(self) -> int: ...
+
 
 class MaintenanceService:
     async def run_once(self, *, now: datetime | None = None) -> dict[str, int]: ...

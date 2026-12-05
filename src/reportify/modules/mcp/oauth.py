@@ -151,9 +151,7 @@ async def discover(
         if resource:
             break
     if not resource:
-        raise OAuthError(
-            "server did not publish oauth-protected-resource metadata"
-        )
+        raise OAuthError("server did not publish oauth-protected-resource metadata")
 
     servers = resource.get("authorization_servers") or []
     issuer = str(servers[0]) if servers else origin
@@ -194,9 +192,7 @@ async def discover(
         authorization_endpoint=authorization_endpoint,
         token_endpoint=token_endpoint,
         registration_endpoint=registration_endpoint,
-        scopes_supported=tuple(
-            str(item) for item in metadata.get("scopes_supported") or ()
-        ),
+        scopes_supported=tuple(str(item) for item in metadata.get("scopes_supported") or ()),
     )
 
 
@@ -296,9 +292,7 @@ class MCPOAuthService:
             query["scope"] = " ".join(discovery.scopes_supported)
         separator = "&" if "?" in discovery.authorization_endpoint else "?"
         return OAuthStart(
-            authorization_url=(
-                discovery.authorization_endpoint + separator + urlencode(query)
-            ),
+            authorization_url=(discovery.authorization_endpoint + separator + urlencode(query)),
             state=state,
             redirect_uri=redirect_uri,
         )
@@ -390,9 +384,7 @@ class MCPOAuthService:
                         await session.commit()
             return configured
         if not discovery.registration_endpoint:
-            raise OAuthError(
-                "authorization server does not support dynamic client registration"
-            )
+            raise OAuthError("authorization server does not support dynamic client registration")
         _validate(discovery.registration_endpoint, self._allow_loopback)
         document = {
             "client_name": "Reportify",
@@ -413,9 +405,7 @@ class MCPOAuthService:
         except httpx2.HTTPError as exc:
             raise OAuthError("oauth client registration failed") from exc
         if response.status_code not in {200, 201}:
-            raise OAuthError(
-                f"oauth client registration returned HTTP {response.status_code}"
-            )
+            raise OAuthError(f"oauth client registration returned HTTP {response.status_code}")
         payload = response.json()
         client_id = str(payload.get("client_id") or "")
         if not client_id:
@@ -477,9 +467,7 @@ class MCPOAuthService:
         token_endpoint: str,
     ) -> dict[str, Any]:
         if not token_endpoint:
-            raise OAuthError(
-                "oauth metadata lost the token endpoint; restart authorization"
-            )
+            raise OAuthError("oauth metadata lost the token endpoint; restart authorization")
         form = {
             "grant_type": "authorization_code",
             "code": code,
@@ -542,9 +530,7 @@ class MCPOAuthService:
         except httpx2.HTTPError as exc:
             raise OAuthError("oauth token request failed") from exc
         if response.status_code != 200:
-            raise OAuthError(
-                f"oauth token endpoint returned HTTP {response.status_code}"
-            )
+            raise OAuthError(f"oauth token endpoint returned HTTP {response.status_code}")
         payload = response.json()
         if not isinstance(payload, dict) or not payload.get("access_token"):
             raise OAuthError("oauth token response has no access_token")
@@ -560,9 +546,7 @@ class MCPOAuthService:
         expires_in = payload.get("expires_in")
         expires_at = None
         if isinstance(expires_in, int | float):
-            expires_at = (
-                datetime.now(UTC) + timedelta(seconds=float(expires_in))
-            ).isoformat()
+            expires_at = (datetime.now(UTC) + timedelta(seconds=float(expires_in))).isoformat()
         return {
             "access_token": str(payload["access_token"]),
             "refresh_token": (
@@ -594,9 +578,7 @@ class MCPOAuthService:
     ) -> None:
         encrypted = self._secret_service.encrypt(json.dumps(bundle))
         secret = (
-            await session.get(Secret, server.secret_id)
-            if server.secret_id is not None
-            else None
+            await session.get(Secret, server.secret_id) if server.secret_id is not None else None
         )
         if secret is None:
             secret = Secret(

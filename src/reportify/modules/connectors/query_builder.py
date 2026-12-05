@@ -125,9 +125,7 @@ class SafeQueryBuilder:
             self._require_column(spec.time_range.column, allowed_columns)
             column = self._quote(spec.time_range.column)
             if spec.time_range.start is not None:
-                conditions.append(
-                    f"{column} >= {self._bind(params, spec.time_range.start)}"
-                )
+                conditions.append(f"{column} >= {self._bind(params, spec.time_range.start)}")
             if spec.time_range.end is not None:
                 conditions.append(f"{column} < {self._bind(params, spec.time_range.end)}")
 

@@ -11,9 +11,7 @@ from reportify.db.repositories import tasks as tasks_repo
 
 async def test_second_active_run_is_rejected(session_factory) -> None:
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="concurrency"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="concurrency")
         task = await tasks_repo.create_task(
             session,
             conversation_id=conversation.id,
@@ -38,9 +36,7 @@ async def test_second_active_run_is_rejected(session_factory) -> None:
 
 async def test_run_allowed_again_after_terminal(session_factory) -> None:
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="sequential"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="sequential")
         task = await tasks_repo.create_task(
             session,
             conversation_id=conversation.id,
@@ -65,9 +61,7 @@ async def test_run_allowed_again_after_terminal(session_factory) -> None:
 
 async def test_waiting_approval_still_blocks(session_factory) -> None:
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="parked"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="parked")
         task = await tasks_repo.create_task(
             session,
             conversation_id=conversation.id,

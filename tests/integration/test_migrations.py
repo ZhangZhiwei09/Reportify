@@ -42,9 +42,7 @@ async def _table_exists(url: str) -> bool:
     engine = create_async_engine(url)
     try:
         async with engine.connect() as connection:
-            result = await connection.execute(
-                text("SELECT to_regclass('public.workspace_audit')")
-            )
+            result = await connection.execute(text("SELECT to_regclass('public.workspace_audit')"))
             return result.scalar() is not None
     finally:
         await engine.dispose()

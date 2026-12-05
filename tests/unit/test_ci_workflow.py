@@ -13,9 +13,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = yaml.safe_load(
-    (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-)
+WORKFLOW = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
 DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 PYPROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
 
@@ -72,7 +70,9 @@ def test_every_job_installs_from_the_lockfile() -> None:
 
 
 def test_lint_job_runs_ruff() -> None:
-    assert any("ruff check ." in script for script in _run_scripts("lint"))
+    scripts = _run_scripts("lint")
+    assert any("ruff check ." in script for script in scripts)
+    assert any("ruff format --check ." in script for script in scripts)
 
 
 def test_test_job_provisions_postgres_and_redis() -> None:

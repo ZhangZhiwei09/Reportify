@@ -62,25 +62,19 @@ def test_sunday_accepts_zero_and_seven() -> None:
 def test_next_minute() -> None:
     expression = CronExpression.parse("* * * * *")
     after = datetime(2026, 11, 28, 10, 0, 30, tzinfo=UTC)
-    assert expression.next_after(after, UTC_TZ) == datetime(
-        2026, 11, 28, 10, 1, tzinfo=UTC
-    )
+    assert expression.next_after(after, UTC_TZ) == datetime(2026, 11, 28, 10, 1, tzinfo=UTC)
 
 
 def test_step_jumps_to_the_next_boundary() -> None:
     expression = CronExpression.parse("*/15 * * * *")
     after = datetime(2026, 11, 28, 10, 7, tzinfo=UTC)
-    assert expression.next_after(after, UTC_TZ) == datetime(
-        2026, 11, 28, 10, 15, tzinfo=UTC
-    )
+    assert expression.next_after(after, UTC_TZ) == datetime(2026, 11, 28, 10, 15, tzinfo=UTC)
 
 
 def test_weekdays_skip_the_weekend() -> None:
     expression = CronExpression.parse("0 9 * * 1-5")
     friday = datetime(2026, 11, 27, 10, 0, tzinfo=UTC)
-    assert expression.next_after(friday, UTC_TZ) == datetime(
-        2026, 11, 30, 9, 0, tzinfo=UTC
-    )
+    assert expression.next_after(friday, UTC_TZ) == datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 
 
 def test_timezone_shifts_the_utc_instant() -> None:
@@ -88,18 +82,14 @@ def test_timezone_shifts_the_utc_instant() -> None:
     shanghai = ZoneInfo("Asia/Shanghai")
     after = datetime(2026, 11, 28, 0, 0, tzinfo=UTC)
     # 09:00 in UTC+8 is 01:00 UTC.
-    assert expression.next_after(after, shanghai) == datetime(
-        2026, 11, 28, 1, 0, tzinfo=UTC
-    )
+    assert expression.next_after(after, shanghai) == datetime(2026, 11, 28, 1, 0, tzinfo=UTC)
 
 
 def test_day_and_weekday_are_or_ed() -> None:
     expression = CronExpression.parse("0 0 1 * 1")
     # 2026-12-01 is a Tuesday; OR semantics still fire the following Monday.
     after = datetime(2026, 12, 1, 0, 1, tzinfo=UTC)
-    assert expression.next_after(after, UTC_TZ) == datetime(
-        2026, 12, 7, 0, 0, tzinfo=UTC
-    )
+    assert expression.next_after(after, UTC_TZ) == datetime(2026, 12, 7, 0, 0, tzinfo=UTC)
 
 
 def test_spring_forward_gap_still_yields_an_instant() -> None:
@@ -117,9 +107,7 @@ def test_fall_back_uses_the_first_occurrence() -> None:
     new_york = ZoneInfo("America/New_York")
     # 2026-11-01 01:30 is ambiguous; fold=0 means EDT (UTC-4).
     after = datetime(2026, 11, 1, 4, 0, tzinfo=UTC)
-    assert expression.next_after(after, new_york) == datetime(
-        2026, 11, 1, 5, 30, tzinfo=UTC
-    )
+    assert expression.next_after(after, new_york) == datetime(2026, 11, 1, 5, 30, tzinfo=UTC)
 
 
 def test_expression_that_never_fires_is_rejected() -> None:

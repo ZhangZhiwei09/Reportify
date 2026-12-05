@@ -18,9 +18,7 @@ async def test_inspect_schema(registry, data_source, sample_schema: str) -> None
     tables = await connector.inspect_schema()
 
     table = next(
-        item
-        for item in tables
-        if item.schema_name == sample_schema and item.table_name == "events"
+        item for item in tables if item.schema_name == sample_schema and item.table_name == "events"
     )
     assert {column.name for column in table.columns} == {
         "id",
@@ -30,9 +28,10 @@ async def test_inspect_schema(registry, data_source, sample_schema: str) -> None
         "note",
     }
     assert any(column.is_primary_key for column in table.columns)
-    assert next(
-        column for column in table.columns if column.name == "duration"
-    ).normalized_type == "numeric"
+    assert (
+        next(column for column in table.columns if column.name == "duration").normalized_type
+        == "numeric"
+    )
 
 
 async def test_execute_requires_metadata(registry, data_source, sample_schema: str) -> None:
@@ -82,9 +81,7 @@ async def test_execute_rejects_unknown_table(
     connector = await registry.get(data_source.id)
 
     with pytest.raises(QueryRejected):
-        await connector.execute(
-            QuerySpec(table="public.missing", columns=[ColumnRef(name="id")])
-        )
+        await connector.execute(QuerySpec(table="public.missing", columns=[ColumnRef(name="id")]))
 
 
 async def test_snapshot_records_time_range(

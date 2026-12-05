@@ -54,15 +54,12 @@ def test_parked_approval_expires_and_is_denied(
     # The denial is audited like a manual reject.
     audits = run_sql(
         database_url,
-        "SELECT tool_name, status, error_code FROM tool_call_audit "
-        "WHERE run_id = :run_id",
+        "SELECT tool_name, status, error_code FROM tool_call_audit WHERE run_id = :run_id",
         run_id=sent["run_id"],
     )
     assert [(row["status"], row["error_code"]) for row in audits] == [
         ("rejected", "approval_rejected")
     ]
 
-    messages = client.get(
-        f"/api/v1/conversations/{conversation_id}/messages"
-    ).json()["items"]
+    messages = client.get(f"/api/v1/conversations/{conversation_id}/messages").json()["items"]
     assert any("审批超时" in item["content"] for item in messages)

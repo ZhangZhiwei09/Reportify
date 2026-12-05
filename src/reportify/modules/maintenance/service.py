@@ -100,9 +100,7 @@ class MaintenanceService:
             ),
             (
                 "tool_call_audit",
-                delete(ToolCallAudit).where(
-                    ToolCallAudit.created_at < cutoffs["audit"]
-                ),
+                delete(ToolCallAudit).where(ToolCallAudit.created_at < cutoffs["audit"]),
             ),
             (
                 "workspace_audit",
@@ -121,9 +119,7 @@ class MaintenanceService:
             ),
             (
                 "notification",
-                delete(Notification).where(
-                    Notification.created_at < cutoffs["notification"]
-                ),
+                delete(Notification).where(Notification.created_at < cutoffs["notification"]),
             ),
         ]
 

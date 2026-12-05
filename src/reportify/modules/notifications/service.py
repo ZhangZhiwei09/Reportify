@@ -100,17 +100,13 @@ class NotificationService:
             query = select(Notification).order_by(Notification.created_at.desc())
             if unread_only:
                 query = query.where(Notification.read_at.is_(None))
-            rows = (
-                await session.execute(query.limit(limit).offset(offset))
-            ).scalars().all()
+            rows = (await session.execute(query.limit(limit).offset(offset))).scalars().all()
             return [NotificationRead.model_validate(row) for row in rows]
 
     async def unread_count(self) -> int:
         async with self._session_factory() as session:
             total = await session.scalar(
-                select(func.count(Notification.id)).where(
-                    Notification.read_at.is_(None)
-                )
+                select(func.count(Notification.id)).where(Notification.read_at.is_(None))
             )
         return int(total or 0)
 
@@ -128,10 +124,10 @@ class NotificationService:
     async def mark_all_read(self) -> int:
         async with self._session_factory() as session:
             rows = (
-                await session.execute(
-                    select(Notification).where(Notification.read_at.is_(None))
-                )
-            ).scalars().all()
+                (await session.execute(select(Notification).where(Notification.read_at.is_(None))))
+                .scalars()
+                .all()
+            )
             now = datetime.now(UTC)
             for row in rows:
                 row.read_at = now
@@ -206,7 +202,5 @@ class NotificationService:
                 notification.delivered_at = datetime.now(UTC)
                 notification.delivery_error = None
             else:
-                notification.delivery_error = (error or "delivery failed")[
-                    :MAX_ERROR_CHARS
-                ]
+                notification.delivery_error = (error or "delivery failed")[:MAX_ERROR_CHARS]
             await session.commit()

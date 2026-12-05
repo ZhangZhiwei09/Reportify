@@ -5,6 +5,7 @@ Revises: 0006
 Create Date: 2026-11-28
 
 """
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -126,9 +127,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("uq_task_run_idempotency_key", table_name="task_run")
     op.drop_index("ix_task_run_schedule_id", table_name="task_run")
-    op.drop_constraint(
-        "fk_schedule_last_run_id_task_run", "schedule", type_="foreignkey"
-    )
+    op.drop_constraint("fk_schedule_last_run_id_task_run", "schedule", type_="foreignkey")
     op.drop_constraint("fk_task_run_schedule_id_schedule", "task_run", type_="foreignkey")
     op.drop_column("task_run", "idempotency_key")
     op.drop_column("task_run", "schedule_id")

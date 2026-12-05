@@ -65,9 +65,7 @@ async def _seed(
     enabled: bool = True,
 ):
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="定时"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="定时")
         task = await tasks_repo.create_task(
             session,
             conversation_id=conversation.id,
@@ -135,9 +133,7 @@ async def test_tick_ignores_paused_schedules(session_factory) -> None:
 
 
 async def test_tick_records_a_busy_conversation(session_factory) -> None:
-    schedule, _ = await _seed(
-        session_factory, next_run_at=NOW - timedelta(minutes=1)
-    )
+    schedule, _ = await _seed(session_factory, next_run_at=NOW - timedelta(minutes=1))
     notifications = NotificationService(session_factory)
     service = SchedulerService(
         session_factory,

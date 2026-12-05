@@ -18,19 +18,17 @@ async def tool_registry(session_factory):
 async def test_sync_builtins_is_idempotent(session_factory, tool_registry) -> None:
     await tool_registry.sync_builtins()
     async with session_factory() as session:
-        definitions = (
-            await session.execute(select(ToolDefinition))
-        ).scalars().all()
+        definitions = (await session.execute(select(ToolDefinition))).scalars().all()
         grants = (
-            await session.execute(select(ToolGrant).where(ToolGrant.scope == "global"))
-        ).scalars().all()
+            (await session.execute(select(ToolGrant).where(ToolGrant.scope == "global")))
+            .scalars()
+            .all()
+        )
 
     names = sorted(item.name for item in definitions if item.name.startswith("builtin."))
     assert names == sorted(spec.name for spec in BUILTIN_SPECS)
     definition_ids = {item.id for item in definitions}
-    global_grants = [
-        grant for grant in grants if grant.tool_definition_id in definition_ids
-    ]
+    global_grants = [grant for grant in grants if grant.tool_definition_id in definition_ids]
     assert len(global_grants) >= len(BUILTIN_SPECS)
 
 
@@ -156,9 +154,7 @@ async def test_write_tool_needs_risk_acknowledgement(session_factory, tool_regis
 
 async def test_list_for_run_returns_authorized_specs(tool_registry) -> None:
     specs = await tool_registry.list_for_run(task_id=None, conversation_id=None)
-    assert {spec.model_name for spec in specs} == {
-        spec.model_name for spec in BUILTIN_SPECS
-    }
+    assert {spec.model_name for spec in specs} == {spec.model_name for spec in BUILTIN_SPECS}
 
 
 async def test_list_for_run_hides_disabled_tool(session_factory, tool_registry) -> None:

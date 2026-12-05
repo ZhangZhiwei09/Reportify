@@ -42,9 +42,7 @@ async def start_run(
     task_id: UUID,
     service: Annotated[ConversationService, Depends(get_conversation_service)],
     runtime: Annotated[AgentRuntime, Depends(get_runtime)],
-    session_factory: Annotated[
-        async_sessionmaker[AsyncSession], Depends(get_session_factory)
-    ],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
     idempotency_key: Annotated[str | None, Header()] = None,
 ) -> RunRead:
     task = await service.get_task(task_id)

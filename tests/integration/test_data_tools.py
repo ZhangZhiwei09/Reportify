@@ -52,8 +52,7 @@ def test_query_dataset_tool_records_snapshot(
 
     snapshots = run_sql(
         database_url,
-        "SELECT id, purpose, row_count, run_id FROM dataset_snapshot "
-        "WHERE run_id = :run_id",
+        "SELECT id, purpose, row_count, run_id FROM dataset_snapshot WHERE run_id = :run_id",
         run_id=sent["run_id"],
     )
     assert len(snapshots) == 1

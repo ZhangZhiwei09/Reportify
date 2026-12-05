@@ -92,13 +92,27 @@
 # compute.py（纯函数）
 def trend(frame, *, time_column, metric_column, granularity, agg="sum") -> TrendOutcome: ...
 def distribution(frame, *, field, bins=10) -> DistributionOutcome: ...
-def compare_periods(frame, *, metric_column, time_column, current, previous, agg="sum") -> ComparisonOutcome: ...
-def detect_anomalies(frame, *, metric_column, time_column, method="zscore", threshold=3.0) -> AnomalyOutcome: ...
+def compare_periods(
+    frame, *, metric_column, time_column, current, previous, agg="sum"
+) -> ComparisonOutcome: ...
+def detect_anomalies(
+    frame, *, metric_column, time_column, method="zscore", threshold=3.0
+) -> AnomalyOutcome: ...
 def correlation(frame, *, fields, method="pearson") -> CorrelationOutcome: ...
 
+
 # builtin.py（工具）
-async def analyze_trend(ctx, data_source_id, table, metric, time_column,
-                        granularity="day", agg="sum", start=None, end=None) -> ToolResult: ...
+async def analyze_trend(
+    ctx,
+    data_source_id,
+    table,
+    metric,
+    time_column,
+    granularity="day",
+    agg="sum",
+    start=None,
+    end=None,
+) -> ToolResult: ...
 ```
 
 ### 5.3 行为细节

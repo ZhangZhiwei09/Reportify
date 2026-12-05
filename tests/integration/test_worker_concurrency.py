@@ -60,9 +60,7 @@ def _slow_model(starts: list[float]) -> FunctionModel:
 
 async def _seed_run(session_factory, index: int) -> RunRequest:
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title=f"load-{index}"
-        )
+        conversation = await conversations_repo.create_conversation(session, title=f"load-{index}")
         task = await tasks_repo.create_task(
             session, conversation_id=conversation.id, goal=f"å¹¶å‘ä»»åŠ¡ {index}"
         )
@@ -91,9 +89,7 @@ async def _wait_for_runs(
     statuses: list[str] = []
     while time.monotonic() < deadline:
         async with session_factory() as session:
-            statuses = [
-                (await tasks_repo.get_run(session, run_id)).status for run_id in run_ids
-            ]
+            statuses = [(await tasks_repo.get_run(session, run_id)).status for run_id in run_ids]
         if all(status in TERMINAL_RUN_STATUSES for status in statuses):
             return statuses
         await asyncio.sleep(0.05)

@@ -51,10 +51,7 @@ class MetadataService:
                         )
                     ).scalars()
                 )
-                by_key = {
-                    (table.schema_name, table.table_name): table
-                    for table in existing_tables
-                }
+                by_key = {(table.schema_name, table.table_name): table for table in existing_tables}
                 seen_tables: set[tuple[str, str]] = set()
 
                 for table_schema in schemas:
@@ -152,11 +149,7 @@ class MetadataService:
                 (
                     await session.execute(
                         select(ColumnMetadata)
-                        .where(
-                            ColumnMetadata.table_metadata_id.in_(
-                                [table.id for table in tables]
-                            )
-                        )
+                        .where(ColumnMetadata.table_metadata_id.in_([table.id for table in tables]))
                         .order_by(ColumnMetadata.ordinal)
                     )
                 ).scalars()
@@ -166,10 +159,7 @@ class MetadataService:
         for column in columns:
             by_table[column.table_metadata_id].append(column)
 
-        return [
-            _table_view(table, by_table.get(table.id, []))
-            for table in tables
-        ]
+        return [_table_view(table, by_table.get(table.id, [])) for table in tables]
 
     async def get_table(self, data_source_id: UUID, table: str) -> TableMetadataView:
         schema_name, table_name = _split(table)
@@ -234,9 +224,7 @@ class MetadataService:
 
 
 def _columns_hash(columns: list[ColumnSchema]) -> str:
-    parts = sorted(
-        f"{column.name}:{column.native_type}:{column.nullable}" for column in columns
-    )
+    parts = sorted(f"{column.name}:{column.native_type}:{column.nullable}" for column in columns)
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -259,7 +247,6 @@ def _table_view(
         row_estimate=table.row_estimate,
         comment=table.comment,
         columns=[
-            ColumnMetadataView.model_validate(column, from_attributes=True)
-            for column in columns
+            ColumnMetadataView.model_validate(column, from_attributes=True) for column in columns
         ],
     )

@@ -62,9 +62,7 @@ async def test_ready_fails_when_queue_redis_is_unreachable(settings: Settings) -
 )
 async def test_ready_reports_a_reachable_redis(settings: Settings) -> None:
     redis_url = os.environ["REPORTIFY_TEST_REDIS_URL"]
-    enabled = settings.model_copy(
-        update={"queue_enabled": True, "redis_url": redis_url}
-    )
+    enabled = settings.model_copy(update={"queue_enabled": True, "redis_url": redis_url})
     engine = create_engine(enabled)
     try:
         response = await ready(engine, enabled)

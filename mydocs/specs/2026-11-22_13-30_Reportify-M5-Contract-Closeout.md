@@ -110,8 +110,12 @@ class PendingApproval(BaseModel):
     decision: Literal["pending", "approved", "denied"] = "pending"
     created_at: datetime
 
+
 class AgentRuntime:
-    async def decide(self, run_id: UUID, approval_id: str, *, approved: bool) -> RunOutcome | None: ...
+    async def decide(
+        self, run_id: UUID, approval_id: str, *, approved: bool
+    ) -> RunOutcome | None: ...
+
 
 class WorkspaceService:
     def list_files(self) -> list[WorkspaceFile]: ...

@@ -32,9 +32,7 @@ def mcp_runtime(session_factory, secret_service: SecretService) -> MCPRuntime:
 
 async def _prepare(mcp_hub, fake_mcp, *, grant: str | None = None) -> tuple[str, object]:
     slug = unique_slug()
-    server = await mcp_hub.create(
-        MCPServerCreate(name=f"MCP {slug}", slug=slug, url=fake_mcp.url)
-    )
+    server = await mcp_hub.create(MCPServerCreate(name=f"MCP {slug}", slug=slug, url=fake_mcp.url))
     await mcp_hub.discover(server.id)
     if grant is not None:
         tools = await mcp_hub.list_tools(server.id)

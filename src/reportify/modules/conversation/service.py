@@ -115,9 +115,7 @@ class ConversationService:
         if not content:
             raise InvalidArgument("content must not be empty")
         if len(content) > self._max_prompt_chars:
-            raise InvalidArgument(
-                f"content exceeds {self._max_prompt_chars} characters"
-            )
+            raise InvalidArgument(f"content exceeds {self._max_prompt_chars} characters")
 
         async with self._session_factory() as session:
             conversation = await conversations_repo.get_conversation(session, conversation_id)
@@ -191,12 +189,16 @@ class ConversationService:
             if task is None:
                 raise NotFound(f"task not found: {task_id}")
             runs = (
-                await session.execute(
-                    select(TaskRun)
-                    .where(TaskRun.task_id == task_id)
-                    .order_by(TaskRun.created_at.desc())
+                (
+                    await session.execute(
+                        select(TaskRun)
+                        .where(TaskRun.task_id == task_id)
+                        .order_by(TaskRun.created_at.desc())
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             return TaskDetail(
                 **TaskRead.model_validate(task).model_dump(),
                 runs=[RunRead.model_validate(run) for run in runs],

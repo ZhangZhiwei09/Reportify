@@ -23,6 +23,7 @@ from reportify.modules.memory.schemas import (
 
 CANDIDATE_LIMIT = 500
 
+
 class MemoryService:
     def __init__(
         self,
@@ -38,9 +39,7 @@ class MemoryService:
             if payload.scope == "conversation":
                 conversation = await session.get(Conversation, payload.conversation_id)
                 if conversation is None:
-                    raise NotFound(
-                        f"conversation not found: {payload.conversation_id}"
-                    )
+                    raise NotFound(f"conversation not found: {payload.conversation_id}")
             memory = Memory(
                 scope=payload.scope,
                 scope_id=payload.conversation_id,
@@ -70,9 +69,7 @@ class MemoryService:
                 query = query.where(Memory.scope == scope)
                 if scope == "conversation" and conversation_id is not None:
                     query = query.where(Memory.scope_id == conversation_id)
-            rows = (
-                await session.execute(query.limit(limit).offset(offset))
-            ).scalars().all()
+            rows = (await session.execute(query.limit(limit).offset(offset))).scalars().all()
             return [MemoryRead.model_validate(row) for row in rows]
 
     async def delete(self, memory_id: UUID) -> None:
@@ -95,17 +92,20 @@ class MemoryService:
             conditions = [Memory.scope == "global"]
             if conversation_id is not None:
                 conditions.append(
-                    (Memory.scope == "conversation")
-                    & (Memory.scope_id == conversation_id)
+                    (Memory.scope == "conversation") & (Memory.scope_id == conversation_id)
                 )
             rows = (
-                await session.execute(
-                    select(Memory)
-                    .where(or_(*conditions))
-                    .order_by(Memory.created_at.desc())
-                    .limit(CANDIDATE_LIMIT)
+                (
+                    await session.execute(
+                        select(Memory)
+                        .where(or_(*conditions))
+                        .order_by(Memory.created_at.desc())
+                        .limit(CANDIDATE_LIMIT)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             items = rank(query, list(rows), limit=limit or self._max_items)
             if items:
                 used_ids = {item.id for item in items}

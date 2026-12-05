@@ -189,9 +189,7 @@ class ReportService:
             if base is None:
                 raise NotFound(f"report not found: {base_id}")
             if base.schema is None or target.schema is None:
-                raise Conflict(
-                    "stored report schema is missing; this revision cannot be diffed"
-                )
+                raise Conflict("stored report schema is missing; this revision cannot be diffed")
             return diff_schemas(
                 base.schema,
                 target.schema,

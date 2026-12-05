@@ -17,9 +17,7 @@ COMPOSE = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8
 
 
 def test_dockerfile_is_multi_stage() -> None:
-    from_lines = [
-        line for line in DOCKERFILE.splitlines() if line.strip().startswith("FROM ")
-    ]
+    from_lines = [line for line in DOCKERFILE.splitlines() if line.strip().startswith("FROM ")]
     assert len(from_lines) >= 2
     assert " AS builder" in from_lines[0]
     assert " AS runtime" in from_lines[-1]
@@ -62,9 +60,7 @@ def test_compose_declares_the_expected_services() -> None:
 
 
 def test_migrate_api_and_worker_share_one_image() -> None:
-    images = {
-        COMPOSE["services"][name]["image"] for name in ("migrate", "api", "worker")
-    }
+    images = {COMPOSE["services"][name]["image"] for name in ("migrate", "api", "worker")}
     assert images == {"${REPORTIFY_IMAGE:-reportify:local}"}
 
 

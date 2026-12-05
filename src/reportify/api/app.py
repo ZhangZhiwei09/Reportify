@@ -68,9 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     launcher = None
     if settings.queue_enabled:
         if settings.redis_url is None:
-            raise RuntimeError(
-                "REPORTIFY_REDIS_URL is required when REPORTIFY_QUEUE_ENABLED=true"
-            )
+            raise RuntimeError("REPORTIFY_REDIS_URL is required when REPORTIFY_QUEUE_ENABLED=true")
         import redis.asyncio as redis_async
 
         redis_client = redis_async.from_url(

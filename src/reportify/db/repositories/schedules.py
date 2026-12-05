@@ -55,10 +55,7 @@ async def list_schedules(
     offset: int = 0,
 ) -> Sequence[Schedule]:
     rows = await session.execute(
-        select(Schedule)
-        .order_by(Schedule.created_at.desc())
-        .limit(limit)
-        .offset(offset)
+        select(Schedule).order_by(Schedule.created_at.desc()).limit(limit).offset(offset)
     )
     return rows.scalars().all()
 

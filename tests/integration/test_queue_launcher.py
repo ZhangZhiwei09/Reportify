@@ -37,9 +37,7 @@ async def test_api_enqueues_and_worker_executes_the_queued_run(
     try:
         await services.tool_registry.sync_builtins()
         async with session_factory() as session:
-            conversation = await conversations_repo.create_conversation(
-                session, title="queue"
-            )
+            conversation = await conversations_repo.create_conversation(session, title="queue")
             task = await tasks_repo.create_task(
                 session, conversation_id=conversation.id, goal="排队执行"
             )

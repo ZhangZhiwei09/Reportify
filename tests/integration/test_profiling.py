@@ -30,8 +30,6 @@ async def test_profile_writes_stats(
         data_source.id,
         f"{sample_schema}.events",
     )
-    duration_view = next(
-        column for column in view.columns if column.column_name == "duration"
-    )
+    duration_view = next(column for column in view.columns if column.column_name == "duration")
     assert duration_view.profile_version == 1
     assert duration_view.stats["mean"] is not None

@@ -5,6 +5,7 @@ Revises: 0002
 Create Date: 2026-11-21
 
 """
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -24,6 +25,8 @@ TASK_STATUSES = (
 RUN_STATUSES = (
     "'queued', 'running', 'waiting_approval', 'succeeded', 'failed', 'cancelled', 'timed_out'"
 )
+
+
 def _timestamps() -> tuple[sa.Column, ...]:
     """Fresh timestamp columns; a Column object cannot be shared between tables."""
     return (

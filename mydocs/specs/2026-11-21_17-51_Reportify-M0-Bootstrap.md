@@ -145,24 +145,30 @@ class Settings(BaseSettings):
     key_version: int = 1
     auth_token: SecretStr | None = None
 
+
 @lru_cache
 def get_settings() -> Settings: ...
 
+
 # core/logging.py
 def configure_logging(level: str = "INFO") -> None: ...
+
 
 # core/db.py
 def create_engine(settings: Settings) -> AsyncEngine: ...
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]: ...
 async def check_database(engine: AsyncEngine) -> bool: ...
 
+
 # db/models/base.py
 class Base(DeclarativeBase):
     metadata: MetaData
 
+
 class TimestampMixin:
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
+
 
 # modules/workspace/schemas.py
 class SkillMeta(BaseModel):
@@ -174,6 +180,7 @@ class SkillMeta(BaseModel):
     path: str
     content_hash: str
 
+
 class TemplateMeta(BaseModel):
     name: str
     display_name: str
@@ -181,6 +188,7 @@ class TemplateMeta(BaseModel):
     schema_version: int = 1
     path: str
     content_hash: str
+
 
 class WorkspaceSnapshot(BaseModel):
     root: Path
@@ -192,12 +200,14 @@ class WorkspaceSnapshot(BaseModel):
     warnings: list[str]
     loaded_at: datetime
 
+
 # modules/workspace/loader.py
 class WorkspaceLoader:
     def __init__(self, root: Path, *, max_file_bytes: int = 128 * 1024) -> None: ...
     def load(self) -> WorkspaceSnapshot: ...
     def skills_index(self) -> list[SkillMeta]: ...
     def templates_index(self) -> list[TemplateMeta]: ...
+
 
 # api/app.py
 def create_app(settings: Settings | None = None) -> FastAPI: ...

@@ -151,9 +151,7 @@ class AgentRuntime:
                         return existing.id
                 active = await tasks_repo.active_run(session, request.conversation_id)
                 if active is not None:
-                    raise ConversationBusy(
-                        f"conversation already has an active run: {active.id}"
-                    )
+                    raise ConversationBusy(f"conversation already has an active run: {active.id}")
                 run = await tasks_repo.create_run(
                     session,
                     task_id=task.id,
@@ -209,13 +207,9 @@ class AgentRuntime:
         if any(item.get("decision") == "pending" for item in approvals):
             raise Conflict("run still has pending approvals")
         try:
-            history = ModelMessagesTypeAdapter.validate_python(
-                list(run.history_blob or [])
-            )
+            history = ModelMessagesTypeAdapter.validate_python(list(run.history_blob or []))
         except Exception as exc:  # noqa: BLE001 - corrupt history is a conflict
-            raise Conflict(
-                "stored message history is unreadable; start a new run"
-            ) from exc
+            raise Conflict("stored message history is unreadable; start a new run") from exc
         resume = ResumeState(message_history=history, approvals=approvals)
         self._outcomes.pop(run.id, None)
         self._tasks[run.id] = asyncio.create_task(
@@ -294,9 +288,7 @@ class AgentRuntime:
 
     async def recover_stale_runs(self) -> int:
         """Mark runs abandoned by a crashed process as failed (05 §9)."""
-        cutoff = datetime.now(UTC) - timedelta(
-            seconds=self._settings.run_timeout_seconds + 60
-        )
+        cutoff = datetime.now(UTC) - timedelta(seconds=self._settings.run_timeout_seconds + 60)
         async with self._session_factory() as session:
             stale = await tasks_repo.stale_active_runs(session, started_before=cutoff)
             if not stale:
@@ -503,9 +495,7 @@ class AgentRuntime:
         toolset = self._gate_approvals(FunctionToolset(tools=tools), approval_names)
 
         mcp_bundle = (
-            await self._mcp.toolsets(specs)
-            if self._mcp is not None
-            else MCPToolsetBundle()
+            await self._mcp.toolsets(specs) if self._mcp is not None else MCPToolsetBundle()
         )
         if approval_names:
             mcp_bundle.toolsets = [
@@ -518,9 +508,7 @@ class AgentRuntime:
             ]
         warnings = list(bundle.warnings)
         if hidden_tools:
-            warnings.append(
-                "unattended run hides approval-gated tools: " + ", ".join(hidden_tools)
-            )
+            warnings.append("unattended run hides approval-gated tools: " + ", ".join(hidden_tools))
         if mcp_bundle.unavailable:
             warnings.append(
                 "mcp servers unreachable this run: " + ", ".join(mcp_bundle.unavailable)
@@ -530,9 +518,7 @@ class AgentRuntime:
                 extra={"run_id": str(run_id), "servers": mcp_bundle.unavailable},
             )
         if mcp_bundle.skipped:
-            warnings.append(
-                "mcp servers disabled or in error: " + ", ".join(mcp_bundle.skipped)
-            )
+            warnings.append("mcp servers disabled or in error: " + ", ".join(mcp_bundle.skipped))
 
         if resume is None:
             await self._events.publish(
@@ -544,9 +530,7 @@ class AgentRuntime:
                     "template_name": task.template_name,
                     "tools": [spec.model_name for spec in specs],
                     "warnings": warnings,
-                    "mcp_servers": [
-                        spec.source_slug for spec in specs if spec.kind == "mcp"
-                    ],
+                    "mcp_servers": [spec.source_slug for spec in specs if spec.kind == "mcp"],
                     "mcp_unavailable": mcp_bundle.unavailable,
                     "approval_required_tools": sorted(approval_names),
                     "unattended": unattended,
@@ -872,9 +856,7 @@ class AgentRuntime:
             try:
                 history = ModelMessagesTypeAdapter.validate_python(stored)
             except Exception as exc:  # noqa: BLE001 - corrupt history is a conflict
-                raise Conflict(
-                    "stored message history is unreadable; start a new run"
-                ) from exc
+                raise Conflict("stored message history is unreadable; start a new run") from exc
             recorded = await tasks_repo.record_approval_decision(
                 session,
                 run_id,
@@ -1166,9 +1148,7 @@ def hide_approval_gated(specs: list[ToolSpec]) -> tuple[list[ToolSpec], list[str
     if not hidden:
         return specs, []
     visible = [
-        spec
-        for spec in specs
-        if not (spec.requires_approval or spec.risk_level == "destructive")
+        spec for spec in specs if not (spec.requires_approval or spec.risk_level == "destructive")
     ]
     return visible, hidden
 

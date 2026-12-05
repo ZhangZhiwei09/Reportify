@@ -44,11 +44,7 @@ def test_invalid_template_name_is_rejected(client_factory) -> None:
 def test_broken_template_reports_reason(client_factory, settings) -> None:
     path = settings.workspace_dir / "report-templates" / "broken.yaml"
     path.write_text(
-        "name: broken\n"
-        "sections:\n"
-        "  - id: overview\n"
-        "    title: 概览\n"
-        "    blocks: [unknown_block]\n",
+        "name: broken\nsections:\n  - id: overview\n    title: 概览\n    blocks: [unknown_block]\n",
         encoding="utf-8",
     )
     try:
@@ -66,4 +62,3 @@ def test_reload_counts_templates(client_factory) -> None:
     response = client.post("/api/v1/report-templates/reload")
     assert response.status_code == 200
     assert response.json()["templates"] >= 1
-

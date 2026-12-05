@@ -58,7 +58,9 @@
 class ToolRegistry:
     async def list_for_run(self, deps: RuntimeDeps) -> list[ToolSpec]: ...
     def resolve(self, name: str) -> ToolBinding: ...
-    async def authorize(self, name: str, args: dict, deps: RuntimeDeps) -> AuthorizationDecision: ...
+    async def authorize(
+        self, name: str, args: dict, deps: RuntimeDeps
+    ) -> AuthorizationDecision: ...
     def requires_approval(self, name: str, deps: RuntimeDeps) -> bool: ...
     def builtin_functions(self) -> list[Callable]: ...
     def enabled_servers(self) -> list[MCPServerConfig]: ...
@@ -70,7 +72,7 @@ class ToolRegistry:
 @dataclass(frozen=True)
 class AuthorizationDecision:
     allowed: bool
-    reason: str                  # granted / denied / needs_approval / risk_unacknowledged
+    reason: str  # granted / denied / needs_approval / risk_unacknowledged
     effective_scope: Literal["task", "conversation", "global", "none"]
 ```
 
@@ -122,20 +124,21 @@ class AuthorizationDecision:
 class Lineage(BaseModel):
     data_source_id: UUID
     table: str | None
-    sql: str | None                 # 规范化后的只读 SQL
-    params: dict[str, Any]          # 已脱敏
+    sql: str | None  # 规范化后的只读 SQL
+    params: dict[str, Any]  # 已脱敏
     time_range: tuple[datetime, datetime] | None
     filters: dict[str, Any]
     row_count: int | None
     snapshot_id: UUID | None
     executed_at: datetime
     duration_ms: int
-    definition: str                 # 计算口径
+    definition: str  # 计算口径
+
 
 class ToolResult(BaseModel):
     ok: bool
-    summary: str                    # 给模型看的短文本
-    data: dict[str, Any] | None     # 结构化摘要，不超过大小上限
+    summary: str  # 给模型看的短文本
+    data: dict[str, Any] | None  # 结构化摘要，不超过大小上限
     lineage: Lineage | None
     warnings: list[str] = []
     truncated: bool = False
@@ -226,10 +229,10 @@ def build_mcp_toolset(server: MCPServerConfig, deps: RuntimeDeps) -> MCPToolset:
             id=f"mcp_{server.slug}",
             headers=server.non_secret_headers,
             auth=server.auth_provider,
-            read_timeout=server.read_timeout,     # 默认 60s
-            tool_error_behavior="retry",          # 可重试错误回灌模型
+            read_timeout=server.read_timeout,  # 默认 60s
+            tool_error_behavior="retry",  # 可重试错误回灌模型
             cache_tools=True,
-            include_instructions=False,           # 不把 Server 指令当系统指令
+            include_instructions=False,  # 不把 Server 指令当系统指令
         )
         .filtered(lambda ctx, td: deps.registry.is_authorized(server.id, td.name, ctx.deps))
         .approval_required(lambda ctx, td, args: deps.registry.requires_approval(td.name, ctx.deps))
