@@ -45,8 +45,12 @@ def test_cancel_stops_the_run(client_factory, database_url) -> None:
 
     task = client.get(f"/api/v1/tasks/{sent['task_id']}").json()
     assert task["status"] == "cancelled"
-    types = [message["message_type"] for message in
-             client.get(f"/api/v1/conversations/{conversation_id}/messages").json()["items"]]
+    types = [
+        message["message_type"]
+        for message in client.get(f"/api/v1/conversations/{conversation_id}/messages").json()[
+            "items"
+        ]
+    ]
     assert "system_event" in types
 
 

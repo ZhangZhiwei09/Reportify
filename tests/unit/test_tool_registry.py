@@ -87,9 +87,7 @@ def test_select_grant_prefers_task_scope() -> None:
 def test_select_grant_ignores_other_scopes() -> None:
     conversation_id = uuid.uuid4()
     other = _grant("conversation", uuid.uuid4())
-    assert (
-        select_grant([other], task_id=None, conversation_id=conversation_id) is None
-    )
+    assert select_grant([other], task_id=None, conversation_id=conversation_id) is None
 
 
 def test_select_grant_falls_back_to_global() -> None:

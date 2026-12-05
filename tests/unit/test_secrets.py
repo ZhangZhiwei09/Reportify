@@ -12,9 +12,7 @@ def test_encrypt_decrypt_roundtrip() -> None:
 
     assert encrypted.ciphertext != b"super-secret-password"
     assert encrypted.key_version == 1
-    assert service.decrypt(encrypted.ciphertext, encrypted.nonce, 1) == (
-        "super-secret-password"
-    )
+    assert service.decrypt(encrypted.ciphertext, encrypted.nonce, 1) == ("super-secret-password")
 
 
 def test_wrong_key_version_is_rejected() -> None:

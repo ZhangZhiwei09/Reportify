@@ -80,9 +80,7 @@ def test_kpi_value_change() -> None:
         target_version=2,
     )
     assert diff.identical is False
-    assert [(item.label, item.before, item.after) for item in diff.kpis] == [
-        ("事件总数", 20, 25)
-    ]
+    assert [(item.label, item.before, item.after) for item in diff.kpis] == [("事件总数", 20, 25)]
 
 
 def test_section_added_and_removed() -> None:

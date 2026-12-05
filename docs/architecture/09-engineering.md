@@ -214,7 +214,7 @@ class Settings(BaseSettings):
 
 | job | 内容 |
 | --- | --- |
-| `lint` | `uv sync --frozen` + `ruff check .` |
+| `lint` | `uv sync --frozen` + `ruff check .` + `ruff format --check .` |
 | `test` | 真实 `postgres:16` / `redis:7` service 容器 + 全量 `pytest -q` |
 | `image` | `docker compose build` → 起 migrate/api → 轮询 `/api/v1/ready` → 清理 |
 
@@ -225,7 +225,7 @@ class Settings(BaseSettings):
 - 权限只有 `contents: read`；不使用仓库 secrets，不访问真实 LLM 与 MCP 端点。
 - 集成测试自己执行 `alembic upgrade head` 并清理数据，工作流不重复迁移。
 - `image` job 验证「镜像可构建 + 迁移顺序 + 就绪探针」；多 worker 并发留待 M21。
-- `ruff format` 尚未纳入 CI：全仓统一格式化会重排大量文件，单独立项。
+- 格式由 `ruff format --check` 把关（M22），全仓已统一，不再依赖各次编辑的偶然风格。
 - 每个阶段的 PR 需附带 Spec 与验证证据（`.github/PULL_REQUEST_TEMPLATE.md`）。
 
 ---
@@ -320,8 +320,8 @@ M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一�
 M19 增加 GitHub Actions CI（`lint` + 真实 PostgreSQL/Redis 上的全量测试）与 PR 契约模板；
 M20 让 migrate/api/worker 共享一个镜像，并在 CI 中构建镜像、起 Compose 栈、以 `/ready` 冒烟；
 M21 把工具注册表 upsert 改为 `ON CONFLICT` 原子写，并用两个真实 arq worker 验证「同一队列、
-恰好执行一次、可并发重叠」。
-未做：跨机器多 worker 压测；OAuth 设备码与 `private_key_jwt`；`ruff format` 全仓统一。
+恰好执行一次、可并发重叠」；M22 统一全仓 `ruff format` 并把它纳入 CI。
+未做：跨机器多 worker 压测；OAuth 设备码与 `private_key_jwt`。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。

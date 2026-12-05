@@ -182,13 +182,9 @@ class ContextAssembler:
         )
         instructions = self._fit(sections, warnings)
         if fallback:
-            warnings.append(
-                "history_blob 不可用，已从 message 表重建上下文"
-            )
+            warnings.append("history_blob 不可用，已从 message 表重建上下文")
         if digest is not None:
-            warnings.append(
-                f"history compressed: dropped {digest.dropped_messages} messages"
-            )
+            warnings.append(f"history compressed: dropped {digest.dropped_messages} messages")
         return ContextBundle(
             instructions=instructions,
             message_history=history,
@@ -277,14 +273,10 @@ class ContextAssembler:
         if data_sources:
             task_lines.append("可用数据源：")
             for source in data_sources:
-                task_lines.append(
-                    f"- {source.name} · id={source.id} · {source.database or ''}"
-                )
+                task_lines.append(f"- {source.name} · id={source.id} · {source.database or ''}")
         else:
             task_lines.append("可用数据源：无（需要用户先配置数据源）")
-        task_lines.append(
-            "取数请先调用 inspect_dataset 查看字段，再用 query_dataset 查询。"
-        )
+        task_lines.append("取数请先调用 inspect_dataset 查看字段，再用 query_dataset 查询。")
         sections.append(_Section("task", "\n".join(task_lines), False))
 
         if workspace.skills:
@@ -356,9 +348,7 @@ class ContextAssembler:
             previous = await tasks_repo.latest_succeeded_run(session, task.id)
             if previous is not None and previous.history_blob:
                 try:
-                    messages = ModelMessagesTypeAdapter.validate_python(
-                        previous.history_blob
-                    )
+                    messages = ModelMessagesTypeAdapter.validate_python(previous.history_blob)
                     return self._sanitize(messages), False
                 except Exception:  # noqa: BLE001 - any corrupt blob falls back
                     logger.warning(
@@ -387,11 +377,7 @@ class ContextAssembler:
         cleaned: list[ModelMessage] = []
         for message in messages:
             if isinstance(message, ModelRequest):
-                parts = [
-                    part
-                    for part in message.parts
-                    if not isinstance(part, SystemPromptPart)
-                ]
+                parts = [part for part in message.parts if not isinstance(part, SystemPromptPart)]
                 if parts:
                     cleaned.append(ModelRequest(parts=parts))
             else:

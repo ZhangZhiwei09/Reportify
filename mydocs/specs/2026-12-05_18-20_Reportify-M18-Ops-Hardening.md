@@ -85,6 +85,8 @@
 
 ```python
 async def check_redis(redis_url: str, *, timeout: float = 2.0) -> bool: ...
+
+
 # GET /api/v1/ready -> {"status": "ready"|"not_ready", "database": bool, "redis": bool|absent}
 ```
 

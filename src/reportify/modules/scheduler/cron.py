@@ -54,18 +54,14 @@ class CronExpression:
     def parse(cls, expression: str) -> CronExpression:
         fields = expression.split()
         if len(fields) != 5:
-            raise CronError(
-                f"cron expression must have exactly 5 fields, got {len(fields)}"
-            )
+            raise CronError(f"cron expression must have exactly 5 fields, got {len(fields)}")
         minutes = _parse_field(fields[0], "minute")
         hours = _parse_field(fields[1], "hour")
         days = _parse_field(fields[2], "day")
         months = _parse_field(fields[3], "month")
         raw_weekdays = _parse_field(fields[4], "weekday")
         # normalise 7 -> 0 (Sunday), then map cron weekday to date.weekday().
-        weekdays = frozenset(
-            (0 if value == 7 else value) for value in raw_weekdays
-        )
+        weekdays = frozenset((0 if value == 7 else value) for value in raw_weekdays)
         normalised = frozenset((value + 6) % 7 for value in weekdays)
         return cls(
             minutes=minutes,

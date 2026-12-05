@@ -150,9 +150,7 @@ def test_rebuild_from_messages() -> None:
             self.message_type = message_type
             self.content = content
 
-    messages = assembler._rebuild(
-        [Row("user_message", "问题"), Row("assistant_message", "回答")]
-    )
+    messages = assembler._rebuild([Row("user_message", "问题"), Row("assistant_message", "回答")])
     assert isinstance(messages[0], ModelRequest)
     assert isinstance(messages[1], ModelResponse)
 

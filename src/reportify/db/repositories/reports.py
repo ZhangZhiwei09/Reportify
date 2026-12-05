@@ -69,9 +69,6 @@ async def list_reports(
     offset: int = 0,
 ) -> Sequence[ReportRef]:
     rows = await session.execute(
-        select(ReportRef)
-        .order_by(ReportRef.created_at.desc())
-        .limit(limit)
-        .offset(offset)
+        select(ReportRef).order_by(ReportRef.created_at.desc()).limit(limit).offset(offset)
     )
     return rows.scalars().all()

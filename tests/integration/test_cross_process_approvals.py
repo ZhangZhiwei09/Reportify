@@ -21,9 +21,7 @@ TERMINAL = {"succeeded", "failed", "cancelled", "timed_out"}
 
 async def _seed(session_factory):
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="cross-process"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="cross-process")
         task = await tasks_repo.create_task(
             session, conversation_id=conversation.id, goal="cross process"
         )
@@ -123,9 +121,7 @@ async def test_worker_resume_executes_with_denied_tools(
     model_name = mcp_model_name(slug, "echo")
     services = await build_services(
         settings,
-        model=scripted_model(
-            [tool_step(model_name, {"text": "hi"}), text_step("已处理。")]
-        ),
+        model=scripted_model([tool_step(model_name, {"text": "hi"}), text_step("已处理。")]),
     )
     try:
         await services.tool_registry.sync_builtins()

@@ -38,6 +38,8 @@ jobs:
         run: uv sync --frozen
       - name: Ruff
         run: uv run --no-sync ruff check .
+      - name: Format
+        run: uv run --no-sync ruff format --check .
 
   test:
     name: test (postgres + redis)

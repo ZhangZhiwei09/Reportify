@@ -33,8 +33,7 @@ def _wait_for_status(client, run_id: str, status: str, *, timeout: float = 25.0)
             return body
         time.sleep(0.05)
     raise AssertionError(
-        f"run {run_id} never reached {status}; last={body.get('status')} "
-        f"error={body.get('error')}"
+        f"run {run_id} never reached {status}; last={body.get('status')} error={body.get('error')}"
     )
 
 
@@ -172,9 +171,7 @@ def test_partial_decision_keeps_waiting(client_factory, fake_mcp) -> None:
     async def stream_fn(messages, info):
         if _returns(messages) == 0:
             yield {
-                0: DeltaToolCall(
-                    name=first, json_args=json.dumps({"text": "a"}), tool_call_id="c1"
-                )
+                0: DeltaToolCall(name=first, json_args=json.dumps({"text": "a"}), tool_call_id="c1")
             }
             yield {
                 1: DeltaToolCall(
@@ -246,9 +243,7 @@ def test_waiting_run_blocks_new_messages(client_factory, fake_mcp) -> None:
     client = client_factory([tool_step(model_name, {"text": "x"}), text_step("ok")])
     sent, _model_name = _parked_run(client, fake_mcp, slug)
 
-    conversation_id = client.get(f"/api/v1/tasks/{sent['task_id']}").json()[
-        "conversation_id"
-    ]
+    conversation_id = client.get(f"/api/v1/tasks/{sent['task_id']}").json()["conversation_id"]
     second = client.post(
         f"/api/v1/conversations/{conversation_id}/messages",
         json={"content": "再来一个"},

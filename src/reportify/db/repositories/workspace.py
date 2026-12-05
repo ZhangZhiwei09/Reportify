@@ -56,9 +56,7 @@ async def list_audits(
     query = select(WorkspaceAudit)
     if action is not None:
         query = query.where(WorkspaceAudit.action == action)
-    rows = await session.execute(
-        query.order_by(WorkspaceAudit.created_at.desc()).limit(limit)
-    )
+    rows = await session.execute(query.order_by(WorkspaceAudit.created_at.desc()).limit(limit))
     return rows.scalars().all()
 
 

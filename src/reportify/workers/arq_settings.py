@@ -15,9 +15,7 @@ def _settings() -> Settings:
 def _redis_settings() -> RedisSettings:
     settings = _settings()
     if settings.redis_url is None:
-        raise RuntimeError(
-            "REPORTIFY_REDIS_URL is required to run the arq worker"
-        )
+        raise RuntimeError("REPORTIFY_REDIS_URL is required to run the arq worker")
     return RedisSettings.from_dsn(str(settings.redis_url))
 
 

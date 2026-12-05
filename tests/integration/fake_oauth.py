@@ -154,9 +154,7 @@ class FakeOAuthServer:
                 if stored is None or code_verifier is None:
                     return JSONResponse({"error": "invalid_grant"}, status_code=400)
                 digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
-                expected = (
-                    base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-                )
+                expected = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
                 if expected != stored["challenge"]:
                     return JSONResponse({"error": "invalid_grant"}, status_code=400)
                 if redirect_uri != stored["redirect_uri"]:

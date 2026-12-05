@@ -62,9 +62,7 @@ class RuntimeDeps:
             conversation_id=self.conversation_id,
         )
         if not decision.allowed:
-            raise ToolFailed(
-                f"tool {model_name} is not allowed: {decision.reason}"
-            )
+            raise ToolFailed(f"tool {model_name} is not allowed: {decision.reason}")
 
 
 @dataclass(frozen=True)

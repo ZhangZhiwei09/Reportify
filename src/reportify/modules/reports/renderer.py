@@ -54,8 +54,7 @@ def chart_option(chart: dict[str, Any]) -> dict[str, Any]:
 
     series_payload = chart.get("series") or []
     names = [
-        str(item.get("name") or f"series-{index}")
-        for index, item in enumerate(series_payload)
+        str(item.get("name") or f"series-{index}") for index, item in enumerate(series_payload)
     ]
 
     if chart_type == "pie":
@@ -86,9 +85,7 @@ def chart_option(chart: dict[str, Any]) -> dict[str, Any]:
                 {
                     "type": "scatter",
                     "name": names[index],
-                    "data": [
-                        [point.get("x"), point.get("y")] for point in item.get("points", [])
-                    ],
+                    "data": [[point.get("x"), point.get("y")] for point in item.get("points", [])],
                 }
                 for index, item in enumerate(series_payload)
             ],

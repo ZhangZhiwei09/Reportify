@@ -132,10 +132,6 @@ def test_lineage_refs_are_deduplicated() -> None:
 
 def test_text_block_needs_no_lineage() -> None:
     report = ReportSchema.model_validate(
-        _schema(
-            sections=[
-                {"id": "a", "title": "A", "blocks": [{"type": "text", "text": "说明"}]}
-            ]
-        )
+        _schema(sections=[{"id": "a", "title": "A", "blocks": [{"type": "text", "text": "说明"}]}])
     )
     assert report.lineage_refs() == []

@@ -166,7 +166,8 @@ class MCPRuntime:
             except OAuthError as exc:
                 raise MCPConnectionError(f"oauth: {exc.detail}") from exc
         options = server.options or {}
-        return MCPServerSpec(            url=server.url or "",
+        return MCPServerSpec(
+            url=server.url or "",
             headers=dict(server.headers or {}),
             bearer_token=token,
             connect_timeout=self._connect_timeout,

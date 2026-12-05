@@ -115,9 +115,7 @@ def test_report_escapes_user_text() -> None:
             {
                 "id": "a",
                 "title": "<b>粗体</b>",
-                "blocks": [
-                    {"type": "text", "text": "<iframe src=javascript:alert(1)></iframe>"}
-                ],
+                "blocks": [{"type": "text", "text": "<iframe src=javascript:alert(1)></iframe>"}],
             }
         ],
     )

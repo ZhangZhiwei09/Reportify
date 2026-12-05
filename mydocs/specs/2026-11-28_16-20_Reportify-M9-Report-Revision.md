@@ -86,7 +86,10 @@
 ### 5.2 关键签名
 
 ```python
-def diff_schemas(base: dict, target: dict, *, base_version: int, target_version: int) -> ReportDiff: ...
+def diff_schemas(
+    base: dict, target: dict, *, base_version: int, target_version: int
+) -> ReportDiff: ...
+
 
 class ReportService:
     async def revisions(self, report_id: UUID) -> list[ReportRevisionRead]: ...

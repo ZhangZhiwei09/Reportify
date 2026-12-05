@@ -30,11 +30,13 @@ LLM 不接触 SQL 执行，也不做数值计算。
 ```python
 class DataConnector(Protocol):
     async def test_connection(self) -> Health: ...
-    async def inspect_schema(self, schema: str | None = None,
-                             table: str | None = None) -> list[TableSchema]: ...
+    async def inspect_schema(
+        self, schema: str | None = None, table: str | None = None
+    ) -> list[TableSchema]: ...
     async def fetch_page(self, query: QuerySpec, limit: int, offset: int) -> Page: ...
     async def execute(self, query: QuerySpec) -> ResultSet: ...
     async def close(self) -> None: ...
+
 
 class ConnectorRegistry:
     def get(self, data_source_id: UUID) -> DataConnector: ...
@@ -47,21 +49,23 @@ class ConnectorRegistry:
 
 ```python
 class ColumnRef(BaseModel):
-    name: str                      # 必须存在于 metadata，禁止任意标识符
+    name: str  # 必须存在于 metadata，禁止任意标识符
+
 
 class Filter(BaseModel):
     column: str
-    op: Literal["eq", "ne", "gt", "gte", "lt", "lte",
-                "in", "not_in", "between", "is_null", "like"]
-    value: Any                     # 参数绑定，不拼 SQL
+    op: Literal["eq", "ne", "gt", "gte", "lt", "lte", "in", "not_in", "between", "is_null", "like"]
+    value: Any  # 参数绑定，不拼 SQL
+
 
 class Aggregate(BaseModel):
     func: Literal["count", "sum", "avg", "min", "max", "stddev"]
-    column: str | None             # count(*) 可为空
+    column: str | None  # count(*) 可为空
     alias: str
 
+
 class QuerySpec(BaseModel):
-    table: str                     # schema.table，必须在 allowlist
+    table: str  # schema.table，必须在 allowlist
     columns: list[ColumnRef] = []
     filters: list[Filter] = []
     time_range: TimeRange | None = None
@@ -69,7 +73,7 @@ class QuerySpec(BaseModel):
     aggregates: list[Aggregate] = []
     order_by: list[OrderBy] = []
     distinct: bool = False
-    limit: int = 1000              # 上限 10000
+    limit: int = 1000  # 上限 10000
     offset: int = 0
 ```
 
@@ -90,12 +94,14 @@ class TableSchema(BaseModel):
     row_estimate: int | None
     columns: list[ColumnSchema]
 
+
 class ColumnSchema(BaseModel):
     name: str
     native_type: str
     normalized_type: str
     nullable: bool
     is_primary_key: bool
+
 
 class ResultSet(BaseModel):
     columns: list[ColumnSchema]
@@ -104,6 +110,7 @@ class ResultSet(BaseModel):
     truncated: bool
     lineage: Lineage
     snapshot_id: UUID
+
 
 class Page(BaseModel):
     rows: list[list[Any]]
@@ -198,6 +205,7 @@ class ColumnProfile(BaseModel):
     sample_values: list[Any] = []
     warnings: list[str] = []
 
+
 class ProfileResult(BaseModel):
     table: str
     row_count_estimate: int | None
@@ -224,7 +232,9 @@ class ProfileResult(BaseModel):
 class AnalysisEngine(Protocol):
     def trend(self, frame: DataFrame, req: TrendRequest) -> AnalysisResult: ...
     def distribution(self, frame: DataFrame, req: DistributionRequest) -> AnalysisResult: ...
-    def compare(self, current: DataFrame, previous: DataFrame, req: CompareRequest) -> AnalysisResult: ...
+    def compare(
+        self, current: DataFrame, previous: DataFrame, req: CompareRequest
+    ) -> AnalysisResult: ...
     def anomalies(self, frame: DataFrame, req: AnomalyRequest) -> AnalysisResult: ...
     def correlation(self, frame: DataFrame, req: CorrelationRequest) -> AnalysisResult: ...
 ```

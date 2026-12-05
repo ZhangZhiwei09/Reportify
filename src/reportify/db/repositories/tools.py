@@ -100,9 +100,7 @@ async def grants_for(
     scope_ids = [value for value in (conversation_id, task_id) if value is not None]
     query = select(ToolGrant).where(ToolGrant.tool_definition_id == tool_definition_id)
     if scope_ids:
-        query = query.where(
-            (ToolGrant.scope == "global") | (ToolGrant.scope_id.in_(scope_ids))
-        )
+        query = query.where((ToolGrant.scope == "global") | (ToolGrant.scope_id.in_(scope_ids)))
     else:
         query = query.where(ToolGrant.scope == "global")
     return list((await session.execute(query)).scalars().all())
@@ -286,7 +284,5 @@ async def list_audits(
         query = query.where(ToolCallAudit.source == source)
     if name_prefix is not None:
         query = query.where(ToolCallAudit.tool_name.startswith(name_prefix))
-    rows = await session.execute(
-        query.order_by(ToolCallAudit.created_at.desc()).limit(limit)
-    )
+    rows = await session.execute(query.order_by(ToolCallAudit.created_at.desc()).limit(limit))
     return rows.scalars().all()

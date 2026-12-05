@@ -54,9 +54,7 @@ class DataSourceService:
         merged_options = {**_DEFAULT_OPTIONS, **(options or {})}
 
         async with self._session_factory() as session:
-            existing = await session.execute(
-                select(DataSource).where(DataSource.name == name)
-            )
+            existing = await session.execute(select(DataSource).where(DataSource.name == name))
             if existing.scalar_one_or_none() is not None:
                 raise DataSourceNameConflict(f"data source name already exists: {name}")
 
@@ -87,9 +85,7 @@ class DataSourceService:
 
     async def list(self) -> list[DataSource]:
         async with self._session_factory() as session:
-            result = await session.execute(
-                select(DataSource).order_by(DataSource.name)
-            )
+            result = await session.execute(select(DataSource).order_by(DataSource.name))
             return list(result.scalars())
 
     async def get(self, data_source_id: UUID) -> DataSource:
@@ -121,9 +117,7 @@ class DataSourceService:
                         )
                     )
                     if existing.scalar_one_or_none() is not None:
-                        raise DataSourceNameConflict(
-                            f"data source name already exists: {new_name}"
-                        )
+                        raise DataSourceNameConflict(f"data source name already exists: {new_name}")
                     data_source.name = new_name
 
                 for field in (

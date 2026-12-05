@@ -32,12 +32,14 @@ async def test_concurrent_sync_builtins_creates_each_row_once(session_factory) -
         ).scalar_one()
         grants = (await session.execute(text("SELECT count(*) FROM tool_grant"))).scalar_one()
         duplicates = (
-            await session.execute(
-                text(
-                    "SELECT name FROM tool_definition GROUP BY name HAVING count(*) > 1"
+            (
+                await session.execute(
+                    text("SELECT name FROM tool_definition GROUP BY name HAVING count(*) > 1")
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
     assert definitions == len(BUILTIN_SPECS)
     assert grants == len(BUILTIN_SPECS)

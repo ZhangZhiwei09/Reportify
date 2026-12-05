@@ -88,9 +88,11 @@
 ```python
 RENDERER_ID = "echarts-v1"
 
-def chart_option(chart: dict) -> dict: ...          # ChartBlock 序列 → ECharts option
-def render_report(*, report_id, title, summary, sections, lineage,
-                  generated_at, template_name) -> str: ...
+
+def chart_option(chart: dict) -> dict: ...  # ChartBlock 序列 → ECharts option
+def render_report(
+    *, report_id, title, summary, sections, lineage, generated_at, template_name
+) -> str: ...
 ```
 
 ### 5.3 行为细节

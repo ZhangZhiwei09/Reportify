@@ -48,9 +48,7 @@ async def test_retention_purges_only_expired_rows(
     now = datetime.now(UTC)
     old_row = datetime.fromisoformat(OLD)
     async with session_factory() as session:
-        conversation = await conversations_repo.create_conversation(
-            session, title="retention"
-        )
+        conversation = await conversations_repo.create_conversation(session, title="retention")
         task = await tasks_repo.create_task(
             session, conversation_id=conversation.id, goal="old rows"
         )

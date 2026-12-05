@@ -220,8 +220,7 @@ async def query_dataset(
 
     columns = [column.name for column in result.columns]
     preview = [
-        {column: row[index] for index, column in enumerate(columns)}
-        for row in result.rows[:limit]
+        {column: row[index] for index, column in enumerate(columns)} for row in result.rows[:limit]
     ]
     await _attach_snapshot_to_run(deps, result.snapshot_id)
     payload = {
@@ -486,9 +485,7 @@ async def analyze_distribution(
     deps = ctx.deps
     await deps.ensure_tool_allowed("analyze_distribution")
     try:
-        frame, lineage, warnings = await _load_analysis_frame(
-            deps, data_source_id, table, [field]
-        )
+        frame, lineage, warnings = await _load_analysis_frame(deps, data_source_id, table, [field])
         outcome = analysis.distribution(frame, field=field, bins=bins)
     except Exception as exc:  # noqa: BLE001
         return _failure_from_exception(exc)

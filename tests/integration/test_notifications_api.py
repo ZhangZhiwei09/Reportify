@@ -163,9 +163,7 @@ def test_parked_approval_creates_a_warning(
     assert items[0]["run_id"] == sent["run_id"]
 
     # Leave no parked run behind for later tests.
-    for approval in client.get(f"/api/v1/runs/{sent['run_id']}/approvals").json()[
-        "approvals"
-    ]:
+    for approval in client.get(f"/api/v1/runs/{sent['run_id']}/approvals").json()["approvals"]:
         client.post(
             f"/api/v1/runs/{sent['run_id']}/approvals/{approval['approval_id']}",
             json={"decision": "deny"},

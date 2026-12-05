@@ -91,6 +91,7 @@ class HistoryDigest:
     dropped_chars: int
     text: str
 
+
 def compress_history(
     messages: list[ModelMessage],
     *,

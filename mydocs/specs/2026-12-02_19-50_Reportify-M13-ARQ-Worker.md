@@ -95,22 +95,34 @@ Redis Sentinel/Cluster、把 maintenance 循环从 API 移走。
 ### 5.2 关键签名
 
 ```python
-async def build_services(settings: Settings, *, model: Model | None = None,
-                         launcher: RunLauncher | None = None,
-                         fanout: EventFanout | None = None) -> Services: ...
+async def build_services(
+    settings: Settings,
+    *,
+    model: Model | None = None,
+    launcher: RunLauncher | None = None,
+    fanout: EventFanout | None = None,
+) -> Services: ...
 async def close_services(services: Services) -> None: ...
+
 
 class QueueLauncher:
     async def __call__(self, run_id: UUID, request: RunRequest) -> None: ...
 
+
 class AgentRuntime:
     async def execute(self, run_id: UUID, request: RunRequest) -> RunOutcome: ...
+
 
 # workers/arq_settings.py
 async def run_task(ctx, run_id: str, payload: dict) -> str: ...
 async def startup(ctx) -> None: ...
 async def shutdown(ctx) -> None: ...
-class WorkerSettings: functions = [run_task]; on_startup = startup; on_shutdown = shutdown
+
+
+class WorkerSettings:
+    functions = [run_task]
+    on_startup = startup
+    on_shutdown = shutdown
 ```
 
 ### 5.3 行为细节

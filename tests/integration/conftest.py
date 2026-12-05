@@ -189,9 +189,7 @@ def sample_schema():
         engine = create_async_engine(database_url)
         try:
             async with engine.begin() as connection:
-                await connection.execute(
-                    text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
-                )
+                await connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
         finally:
             await engine.dispose()
 
@@ -277,9 +275,7 @@ def clean_mcp_state(database_url: str):
         try:
             async with engine.begin() as connection:
                 await connection.execute(text("DELETE FROM mcp_server"))
-                await connection.execute(
-                    text("DELETE FROM tool_definition WHERE kind = 'mcp'")
-                )
+                await connection.execute(text("DELETE FROM tool_definition WHERE kind = 'mcp'"))
         finally:
             await engine.dispose()
 

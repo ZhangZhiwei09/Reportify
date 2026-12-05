@@ -101,9 +101,7 @@ class SchedulerService:
 
     async def list(self, *, limit: int = 50, offset: int = 0) -> list[ScheduleRead]:
         async with self._session_factory() as session:
-            rows = await schedules_repo.list_schedules(
-                session, limit=limit, offset=offset
-            )
+            rows = await schedules_repo.list_schedules(session, limit=limit, offset=offset)
             counts = await schedules_repo.run_counts(session, [row.id for row in rows])
         return [self._read(row, counts.get(row.id, 0)) for row in rows]
 
@@ -155,9 +153,7 @@ class SchedulerService:
         limit = max(1, min(limit, MAX_RUN_PAGE))
         async with self._session_factory() as session:
             await self._require(session, schedule_id)
-            return list(
-                await schedules_repo.recent_runs(session, schedule_id, limit=limit)
-            )
+            return list(await schedules_repo.recent_runs(session, schedule_id, limit=limit))
 
     # --------------------------------------------------------------- dispatch
 
@@ -179,9 +175,7 @@ class SchedulerService:
         reference = (now or datetime.now(UTC)).astimezone(UTC)
         claims: list[ScheduleClaim] = []
         async with self._session_factory() as session:
-            due = await schedules_repo.lock_due(
-                session, now=reference, limit=self._batch_size
-            )
+            due = await schedules_repo.lock_due(session, now=reference, limit=self._batch_size)
             for schedule in due:
                 try:
                     expression, tz = self._parse(schedule.cron, schedule.timezone)
@@ -275,17 +269,9 @@ class SchedulerService:
                 )
             await self._notify(
                 claim,
-                kind=(
-                    "schedule_skipped"
-                    if exc.code == "conversation_busy"
-                    else "schedule_failed"
-                ),
+                kind=("schedule_skipped" if exc.code == "conversation_busy" else "schedule_failed"),
                 level="warning" if exc.code == "conversation_busy" else "error",
-                title=(
-                    "定时任务已跳过"
-                    if exc.code == "conversation_busy"
-                    else "定时任务派发失败"
-                ),
+                title=("定时任务已跳过" if exc.code == "conversation_busy" else "定时任务派发失败"),
                 body=f"{exc.code}: {exc.detail}",
             )
             raise
@@ -407,6 +393,4 @@ class SchedulerService:
             raise InvalidArgument(str(exc)) from exc
 
     def _read(self, schedule: Schedule, run_count: int) -> ScheduleRead:
-        return ScheduleRead.model_validate(schedule).model_copy(
-            update={"run_count": run_count}
-        )
+        return ScheduleRead.model_validate(schedule).model_copy(update={"run_count": run_count})

@@ -50,9 +50,7 @@ def test_authorization_flow_connects_a_protected_server(
     oauth, mcp = oauth_pair()
     client = client_factory(
         [],
-        settings_override=settings.model_copy(
-            update={"public_base_url": "http://testserver"}
-        ),
+        settings_override=settings.model_copy(update={"public_base_url": "http://testserver"}),
     )
     server = _create_oauth_server(client, mcp.url)
 
@@ -81,9 +79,7 @@ def test_expired_access_token_is_refreshed(
     oauth, mcp = oauth_pair(expires_in=0)
     client = client_factory(
         [],
-        settings_override=settings.model_copy(
-            update={"public_base_url": "http://testserver"}
-        ),
+        settings_override=settings.model_copy(update={"public_base_url": "http://testserver"}),
     )
     server = _create_oauth_server(client, mcp.url)
     _authorize(client, server["id"])
@@ -102,9 +98,7 @@ def test_private_authorization_server_is_rejected_by_ssrf(
     _oauth, mcp = oauth_pair(authorization_server="http://10.0.0.1:9")
     client = client_factory(
         [],
-        settings_override=settings.model_copy(
-            update={"public_base_url": "http://testserver"}
-        ),
+        settings_override=settings.model_copy(update={"public_base_url": "http://testserver"}),
     )
     server = _create_oauth_server(client, mcp.url)
 
@@ -125,9 +119,7 @@ def test_pre_registered_private_client_skips_registration(
     )
     client = client_factory(
         [],
-        settings_override=settings.model_copy(
-            update={"public_base_url": "http://testserver"}
-        ),
+        settings_override=settings.model_copy(update={"public_base_url": "http://testserver"}),
     )
     server = _create_oauth_server(
         client,
@@ -154,9 +146,7 @@ def test_registration_disabled_and_no_client_id_is_rejected(
     _oauth, mcp = oauth_pair(allow_registration=False)
     client = client_factory(
         [],
-        settings_override=settings.model_copy(
-            update={"public_base_url": "http://testserver"}
-        ),
+        settings_override=settings.model_copy(update={"public_base_url": "http://testserver"}),
     )
     server = _create_oauth_server(client, mcp.url)
 
@@ -185,14 +175,14 @@ def test_tampered_state_is_rejected(client_factory, settings, oauth_pair) -> Non
     _oauth, mcp = oauth_pair()
     client = client_factory(
         [],
-        settings_override=settings.model_copy(
-            update={"public_base_url": "http://testserver"}
-        ),
+        settings_override=settings.model_copy(update={"public_base_url": "http://testserver"}),
     )
     server = _create_oauth_server(client, mcp.url)
     client.post(f"/api/v1/mcp/servers/{server['id']}/oauth/start")
 
-    callback = client.get("/api/v1/mcp/oauth/callback", follow_redirects=False,
+    callback = client.get(
+        "/api/v1/mcp/oauth/callback",
+        follow_redirects=False,
         params={"code": "code-1", "state": "tampered"},
     )
     assert callback.status_code == 303

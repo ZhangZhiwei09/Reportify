@@ -154,29 +154,40 @@ class PostgresConnector:
         try:
             async with self._engine.connect() as connection:
                 table_rows = (
-                    await connection.execute(
-                        _bind_schemas(_TABLES_SQL),
-                        {"schemas": schemas},
+                    (
+                        await connection.execute(
+                            _bind_schemas(_TABLES_SQL),
+                            {"schemas": schemas},
+                        )
                     )
-                ).mappings().all()
+                    .mappings()
+                    .all()
+                )
                 column_rows = (
-                    await connection.execute(
-                        _bind_schemas(_COLUMNS_SQL),
-                        {"schemas": schemas},
+                    (
+                        await connection.execute(
+                            _bind_schemas(_COLUMNS_SQL),
+                            {"schemas": schemas},
+                        )
                     )
-                ).mappings().all()
+                    .mappings()
+                    .all()
+                )
                 primary_keys = (
-                    await connection.execute(
-                        _bind_schemas(_PRIMARY_KEYS_SQL),
-                        {"schemas": schemas},
+                    (
+                        await connection.execute(
+                            _bind_schemas(_PRIMARY_KEYS_SQL),
+                            {"schemas": schemas},
+                        )
                     )
-                ).mappings().all()
+                    .mappings()
+                    .all()
+                )
         except Exception as exc:
             raise ConnectionFailed(_safe_error(exc)) from exc
 
         pk_set = {
-            (row["table_schema"], row["table_name"], row["column_name"])
-            for row in primary_keys
+            (row["table_schema"], row["table_name"], row["column_name"]) for row in primary_keys
         }
 
         tables: dict[tuple[str, str], TableSchema] = {}
@@ -339,17 +350,13 @@ class PostgresConnector:
     async def _load_catalog(self) -> _Catalog:
         async with self._session_factory() as session:
             table_result = await session.execute(
-                select(TableMetadata).where(
-                    TableMetadata.data_source_id == self._data_source.id
-                )
+                select(TableMetadata).where(TableMetadata.data_source_id == self._data_source.id)
             )
             tables = list(table_result.scalars())
             if not tables:
                 raise MetadataNotSynced("metadata has not been synced for this data source")
 
-            table_ids = {
-                f"{table.schema_name}.{table.table_name}": table.id for table in tables
-            }
+            table_ids = {f"{table.schema_name}.{table.table_name}": table.id for table in tables}
             column_result = await session.execute(
                 select(ColumnMetadata).where(
                     ColumnMetadata.table_metadata_id.in_(list(table_ids.values()))

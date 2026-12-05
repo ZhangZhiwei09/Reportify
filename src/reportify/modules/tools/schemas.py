@@ -51,9 +51,7 @@ class ToolSpec(BaseModel):
         """
         return {
             "type": "object",
-            "properties": {
-                key: {"type": value} for key, value in self.arguments.items()
-            },
+            "properties": {key: {"type": value} for key, value in self.arguments.items()},
             "required": list(self.required_arguments),
         }
 

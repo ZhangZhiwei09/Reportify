@@ -36,14 +36,10 @@ def diff_schemas(
     base_sections = {section["id"]: section for section in base.get("sections", [])}
     target_sections = {section["id"]: section for section in target.get("sections", [])}
     diff.sections_added = [
-        section_id
-        for section_id in target_sections
-        if section_id not in base_sections
+        section_id for section_id in target_sections if section_id not in base_sections
     ]
     diff.sections_removed = [
-        section_id
-        for section_id in base_sections
-        if section_id not in target_sections
+        section_id for section_id in base_sections if section_id not in target_sections
     ]
     for section_id, target_section in target_sections.items():
         base_section = base_sections.get(section_id)

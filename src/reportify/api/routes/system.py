@@ -32,9 +32,7 @@ async def ready(
     redis_ok: bool | None = None
     if settings.queue_enabled:
         redis_ok = (
-            await check_redis(str(settings.redis_url))
-            if settings.redis_url is not None
-            else False
+            await check_redis(str(settings.redis_url)) if settings.redis_url is not None else False
         )
     healthy = database_ok and redis_ok is not False
     payload: dict[str, Any] = {

@@ -101,9 +101,7 @@ class ReportTemplateService:
                 continue
             unknown = [str(block) for block in blocks if str(block) not in ALLOWED_BLOCKS]
             if unknown:
-                problems.append(
-                    f"section[{index}] has unknown blocks: {', '.join(unknown)}"
-                )
+                problems.append(f"section[{index}] has unknown blocks: {', '.join(unknown)}")
         return problems
 
     async def reload(self) -> int:

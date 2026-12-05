@@ -92,9 +92,7 @@ async def create_run(
         if idempotency_key is not None:
             existing = await run_by_idempotency_key(session, idempotency_key)
             if existing is not None:
-                raise Conflict(
-                    f"idempotency key already used: {idempotency_key}"
-                ) from exc
+                raise Conflict(f"idempotency key already used: {idempotency_key}") from exc
         # The partial unique index guarantees one active run per conversation.
         raise ConversationBusy(
             f"conversation already has an active run: {conversation_id}"
@@ -108,9 +106,7 @@ async def run_by_idempotency_key(
     idempotency_key: str,
 ) -> TaskRun | None:
     """Look up a previously created run for an ``Idempotency-Key`` retry."""
-    return await session.scalar(
-        select(TaskRun).where(TaskRun.idempotency_key == idempotency_key)
-    )
+    return await session.scalar(select(TaskRun).where(TaskRun.idempotency_key == idempotency_key))
 
 
 async def get_run(session: AsyncSession, run_id: UUID) -> TaskRun | None:
@@ -222,13 +218,17 @@ async def stale_active_runs(
 ) -> Sequence[TaskRun]:
     """Runs left behind by a crashed process (05 §9)."""
     return (
-        await session.execute(
-            select(TaskRun).where(
-                TaskRun.status.in_(ACTIVE_RUN_STATUSES),
-                TaskRun.created_at < started_before,
+        (
+            await session.execute(
+                select(TaskRun).where(
+                    TaskRun.status.in_(ACTIVE_RUN_STATUSES),
+                    TaskRun.created_at < started_before,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
 
 async def mark_waiting_approval(

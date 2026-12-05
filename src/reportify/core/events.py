@@ -270,8 +270,6 @@ class EventPublisher:
     @staticmethod
     async def _next_sequence(session: AsyncSession, run_id: UUID) -> int:
         current = await session.scalar(
-            select(func.coalesce(func.max(RunEvent.sequence), 0)).where(
-                RunEvent.run_id == run_id
-            )
+            select(func.coalesce(func.max(RunEvent.sequence), 0)).where(RunEvent.run_id == run_id)
         )
         return int(current or 0) + 1

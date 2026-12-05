@@ -27,9 +27,7 @@ class Conversation(Base, TimestampMixin):
     """An interaction container; never the unit of analysis."""
 
     __tablename__ = "conversation"
-    __table_args__ = (
-        CheckConstraint("status IN ('active', 'archived')", name="status_valid"),
-    )
+    __table_args__ = (CheckConstraint("status IN ('active', 'archived')", name="status_valid"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="新会话")
