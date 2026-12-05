@@ -200,7 +200,7 @@ CI 的 `image` job 能从零构建镜像、起 Compose 栈、等待 `/api/v1/rea
 | 清理 | `docker compose -p reportify-smoke down -v` | 网络、卷均删除 |
 | 契约/配置测试 | `pytest tests/unit/test_ci_workflow.py tests/unit/test_delivery.py tests/unit/test_config.py` | `33 passed` |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `437 passed, 1 skipped in 135.59s` |
-| CI | PR #2 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47517653111`（PR #2） | `lint` success；`test` `438 passed in 73.76s`；`image` ready after 3 attempts |
 
 ## 10. Plan-Execution Diff
 
