@@ -216,7 +216,8 @@ backups/reportify-20261206-081500/
 | 完整性校验 | `uv run python -m scripts.restore <dir> --verify-only` | `intact · revision 0012 · 20 tables · 8 rows` |
 | 手工恢复 | 建空库 → `alembic upgrade head` → `restore --yes` | `20 tables · 8 rows verified`；探针库 `data_source`/`secret` 各 4 行，revision `0012` |
 | 全量套件 | `uv run pytest -q` | `545 passed, 1 skipped, 10 deselected in 229.07s`（+18） |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #22（run `47627134017`，head `2388c77`） | 四个 job 全 success；`test`：`546 passed, 10 deselected in 173.78s`；`e2e`：`10 passed in 14.17s`；`lint` / `image` success |
+| 合并 | PR #22 → squash | `c7a7cdd feat(m38): add a verified logical backup and restore drill (#22)` |
 
 ## 10. Plan-Execution Diff
 
@@ -243,6 +244,9 @@ backups/reportify-20261206-081500/
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #22 → `c7a7cdd`（squash）。四个 job 全 success（run `47627134017`）。
+- Phase 保持 `Review`，等待用户验收。
 - 台账更新：**B1 关闭，剩余 12 项，全部非阻塞**（B3 存储增长、B5–B15 功能与能力类）。
 - 已知限制：RPO = 上次备份时间；备份未加密、未上传对象存储；恢复需要表 owner 权限。
+- 备注：本次合并后 `git fetch` 一度因网络问题失败（`github.com:443` 连接被重置），
+  本地 `main` 通过重试同步到 `c7a7cdd`；证据提交随后补上。
