@@ -1,10 +1,10 @@
-"""Layout invariants for every console page (M33).
+"""Layout invariants for every console page (M33, extended for phones in M41).
 
 Pixel baselines would need one fixed rendering platform; these checks instead
-pin the things that actually break: the shell must not scroll horizontally at
-desktop widths, the navigation must stay complete, and each page must render its
-title without JS errors. Phone widths are out of scope (the console is a desktop
-tool).
+pin the things that actually break: the shell must not scroll horizontally, the
+navigation must stay complete, and each page must render its title without JS
+errors. Phones (M41) swap the sidebar for a horizontal nav and make each card its
+own scroll container.
 """
 
 from __future__ import annotations
@@ -83,3 +83,32 @@ def test_cards_do_not_escape_the_content_column(browser, live_server) -> None:
         assert overflow == [], f"cards overflow the content column: {overflow}"
     finally:
         context.close()
+
+
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (360, 780)])
+def test_phone_viewport_swaps_the_sidebar_for_a_nav_bar(
+    browser, live_server, width, height
+) -> None:
+    """M41: at phone widths the nav turns horizontal and nothing widens the page."""
+    context = browser.new_context(
+        base_url=live_server,
+        viewport={"width": width, "height": height},
+    )
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        for path in PAGES:
+            page.goto(path)
+            expect(page.locator(".sidebar")).to_be_visible()
+            expect(page.locator(".topbar h1")).not_to_be_empty()
+            assert page.locator(".nav-item").count() == 9, path
+            direction = page.evaluate(
+                "() => getComputedStyle(document.querySelector('.sidebar')).flexDirection"
+            )
+            assert direction == "row", f"{path}: sidebar is still a column"
+            _assert_no_horizontal_scroll(page, f"{path} @ {width}px")
+    finally:
+        context.close()
+
+    assert errors == []

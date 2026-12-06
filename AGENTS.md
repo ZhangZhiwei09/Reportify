@@ -9,7 +9,7 @@
 
 Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入数据源或 MCP 工具，用自然语言提出分析需求，Agent 规划并调用工具，Python 完成确定性计算，最终生成带 ECharts 图表、指标口径与数据来源的静态 HTML 报告。
 
-当前阶段：**架构设计 V3 已完成，M0–M40 已实现**（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出、离线复现、检索筛选）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩与存储压缩、运维加固、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线、工程门禁、文档资产、Profiling 脱敏、备份与恢复、审计导出、工作区样例、事件版本、模板版本门）。测试基线：563 passed + 1 skipped（Windows 本机，无 symlink 权限）；CI（Ubuntu）564 passed；浏览器 E2E 10 passed；覆盖率门禁 91%（security + runtime + SSRF + Query Builder），整体 87%。
+当前阶段：**架构设计 V3 已完成，M0–M41 已实现**（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出、离线复现、检索筛选）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩与存储压缩、运维加固、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E（桌面 + 手机）与布局回归、格式化基线、工程门禁、文档资产（项目图 + 功能图）、Profiling 脱敏、备份与恢复、审计导出、工作区样例、事件版本、模板版本门、依赖升级策略）。测试基线：563 passed + 1 skipped（Windows 本机，无 symlink 权限）；CI（Ubuntu）564 passed；浏览器 E2E 12 passed；覆盖率门禁 91%（security + runtime + SSRF + Query Builder），整体 87%。
 
 ---
 
@@ -44,9 +44,9 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入�
 
 ## 4. 当前阶段边界
 
-**已完成**：`docs/architecture/` 下的 V3 设计文档（§1–§11 范围）、项目规则文件，以及 M0–M40 实现。
+**已完成**：`docs/architecture/` 下的 V3 设计文档（§1–§11 范围）、项目规则文件，以及 M0–M41 实现。
 
-**下一步**：按需补工程化与产品深度（跨主机压测、移动端适配等），每一项仍先落 Spec 再编码。
+**下一步**：按需补工程化与产品深度（跨主机压测、真实 MCP server 联调等），每一项仍先落 Spec 再编码。
 
 **范围约束**：
 

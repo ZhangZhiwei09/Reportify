@@ -22,6 +22,11 @@ updates:
       python-dev:
         dependency-type: "development"
         patterns: ["*"]
+    ignore:
+      # pytest 9 changes plugin APIs; the project pins "<9" until that upgrade gets
+      # its own verification round (see 09 §8).
+      - dependency-name: "pytest"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -48,3 +53,8 @@ updates:
     labels: ["dependencies"]
     commit-message:
       prefix: "chore(docker)"
+    ignore:
+      # The runtime is pinned to 3.12 in pyproject/CI; a base-image major bump is a
+      # platform migration, not a dependency update.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major"]

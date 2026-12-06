@@ -206,7 +206,7 @@ class Settings(BaseSettings):
 | MCP | 本地 Fake MCP Server：发现、调用、超时、错误语义 | FastMCP 测试 Server |
 | 并发 | 双 arq worker 消费同一队列、并发 `sync_builtins` | pytest + 真实 Redis + PostgreSQL |
 | 压测 | 跨进程 worker 消费与吞吐/尾延迟 | `python -m scripts.stress_queue`（M27） |
-| 端到端 | 10 个管理台页面 + 会话/建服/报告表头/记忆增删查/定时任务闭环/布局不变量 | Playwright + Chromium（M28–M33，`pytest -m e2e`） |
+| 端到端 | 10 个管理台页面 + 会话/建服/报告表头/记忆增删查/定时任务闭环/布局不变量（桌面 1280/1024 + 手机 390/360，M41） | Playwright + Chromium（M28–M33、M41，`pytest -m e2e`） |
 
 要求：
 
