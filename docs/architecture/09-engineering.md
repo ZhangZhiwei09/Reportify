@@ -391,6 +391,7 @@ uv run ruff check .
    报告为单文件 HTML、内联 ECharts 5.5.0；下载响应对该文件使用专属 CSP。
    - **结论**（M7）：已结案。
 4. 是否需要为 `workspace/` 提供 `examples/` 初始化命令。
-   - **结论**：未提供。
-   - **Backlog**：B10。
+   - **结论**（M39）：已实现 `python -m scripts.init_workspace --root workspace`——生成
+     `SOUL.md`/`USER.md`/`AGENTS.md`、一个样例 skill 与一个样例报告模板，可直接被 `WorkspaceLoader`
+     解析；默认不覆盖已有文件，`--force` 才覆盖。证据：`tests/unit/test_init_workspace.py`。
 

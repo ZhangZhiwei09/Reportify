@@ -296,9 +296,26 @@ class ReportService:
                 raise NotFound(f"report not found: {report_id}")
             return report
 
-    async def list(self, *, limit: int = 50, offset: int = 0) -> list[ReportRef]:
+    async def list(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        query: str | None = None,
+        status: str | None = None,
+        task_id: UUID | None = None,
+    ) -> list[ReportRef]:
         async with self._session_factory() as session:
-            return list(await reports_repo.list_reports(session, limit=limit, offset=offset))
+            return list(
+                await reports_repo.list_reports(
+                    session,
+                    limit=limit,
+                    offset=offset,
+                    query=query.strip() if query else None,
+                    status=status,
+                    task_id=task_id,
+                )
+            )
 
     def file_path(self, report: ReportRef) -> Path:
         """Resolve a stored path, refusing anything outside ``reports_dir``."""

@@ -371,9 +371,10 @@ static/
 2. ~~定时任务的创建/编辑 UI 是否在 §12+ 一并设计？~~ 已在 M8 落地（`/scheduler` + `/schedules`）。
    - **结论**（M8）：已结案。
 3. MCP 审计页是否需要导出 CSV？
-   - **结论**：未做，`/mcp` 只读展示审计。
-   - **Backlog**：B7。
+   - **结论**（M39）：已实现 `GET /api/v1/mcp/audits/export.csv`（`text/csv` + `Content-Disposition`，
+     上限 5000 行，导出的是已脱敏的 `arguments_redacted`），`/mcp` 页有下载入口。
 4. 报告库的搜索与筛选需要支持到什么粒度？
-   - **结论**：未做，`/reports` 只按时间列出。
-   - **Backlog**：B6。
+   - **结论**（M39）：标题子串（`q`，大小写不敏感，限长 100）+ 状态 + `task_id` 三个过滤，
+     `/reports` 提供搜索框与状态下拉。全文检索与游标分页未做。
+     证据：`db/repositories/reports.py`、`tests/integration/test_reports_api.py`。
 

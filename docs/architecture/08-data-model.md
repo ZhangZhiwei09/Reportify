@@ -616,8 +616,8 @@ erDiagram
    - **结论**（M36）：已实现——`summary` 存聚合统计（行/列数、数值列 min/max/mean/sum、非数值列基数），
      不含原始值。证据：`modules/connectors/summary.py`、迁移 `0012`、`tests/unit/test_snapshot_summary.py`。
 4. 是否为 `message.payload` 定义 JSON Schema 版本字段，以支持未来结构演进？
-   - **结论**：未定义版本字段。
-   - **Backlog**：B11。
+   - **结论**（M39）：已加 `payload_version`（`NOT NULL DEFAULT 1`，迁移 `0013`），API 返回该字段。
+     约定：结构变化先升版本，再写兼容读；不引入 JSON Schema 校验器。
 5. 报告文件默认使用独立 `reports_dir`；是否需要在 workspace 下保留示例产物，需与 §12+ Report Engine 对齐。
    - **结论**（M7）：独立 `reports_dir`，workspace 不保留示例产物；报告为单文件 HTML。
      证据：`core/config.py`（`reports_dir`）、`modules/reports/service.py`。

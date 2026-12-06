@@ -39,7 +39,7 @@
   </table>
 </section>
 <section class="card">
-  <div class="card-head"><h2>最近调用审计</h2><button id="load-audits" class="btn">加载</button></div>
+  <div class="card-head"><h2>最近调用审计</h2><span><button id="load-audits" class="btn">加载</button> <a href="/api/v1/mcp/audits/export.csv" class="btn" download>导出 CSV</a></span></div>
   <ul id="audit-list" class="list"></ul>
 </section>
 {% endblock %}

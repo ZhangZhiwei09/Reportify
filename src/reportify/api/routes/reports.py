@@ -40,8 +40,18 @@ async def list_reports(
     service: Annotated[ReportService, Depends(get_report_service)],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    status: Annotated[str | None, Query(max_length=32)] = None,
+    task_id: Annotated[UUID | None, Query()] = None,
 ) -> list[ReportRefView]:
-    rows = await service.list(limit=limit, offset=offset)
+    """List reports, optionally filtered by title substring, status or task (M39)."""
+    rows = await service.list(
+        limit=limit,
+        offset=offset,
+        query=q,
+        status=status,
+        task_id=task_id,
+    )
     return [ReportRefView.model_validate(row) for row in rows]
 
 

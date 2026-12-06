@@ -67,8 +67,19 @@ async def list_reports(
     *,
     limit: int = 50,
     offset: int = 0,
+    query: str | None = None,
+    status: str | None = None,
+    task_id: UUID | None = None,
 ) -> Sequence[ReportRef]:
+    """Newest first, with the filters the console exposes (M39, 07 Q4)."""
+    statement = select(ReportRef)
+    if query:
+        statement = statement.where(ReportRef.title.ilike(f"%{query}%"))
+    if status:
+        statement = statement.where(ReportRef.status == status)
+    if task_id is not None:
+        statement = statement.where(ReportRef.task_id == task_id)
     rows = await session.execute(
-        select(ReportRef).order_by(ReportRef.created_at.desc()).limit(limit).offset(offset)
+        statement.order_by(ReportRef.created_at.desc()).limit(limit).offset(offset)
     )
     return rows.scalars().all()
