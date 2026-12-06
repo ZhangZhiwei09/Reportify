@@ -11,7 +11,13 @@
   </table>
 </section>
 <section class="card">
-  <h2>版本与对比</h2>
+  <div class="card-head">
+    <h2>版本与对比</h2>
+    <span>
+      <label>版本 <input id="rollback-version" type="number" min="1" placeholder="N"></label>
+      <button id="rollback-run" class="btn">回滚到该版本</button>
+    </span>
+  </div>
   <pre id="report-diff" class="code">选择一份报告查看版本链与与上一版的差异。</pre>
 </section>
 <section class="card">

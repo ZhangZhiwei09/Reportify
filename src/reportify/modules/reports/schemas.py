@@ -131,6 +131,14 @@ class ReportRevisionRead(BaseModel):
     run_id: UUID
     content_hash: str
     created_at: datetime
+    # Set when this revision re-published an older version (M25).
+    rolled_back_from: int | None = None
+
+
+class ReportRollbackRequest(BaseModel):
+    """Publish an existing version as the new head (M25)."""
+
+    version: int = Field(ge=1)
 
 
 class KpiChange(BaseModel):

@@ -13,6 +13,7 @@ from reportify.modules.reports.schemas import (
     ReportDiff,
     ReportRefView,
     ReportRevisionRead,
+    ReportRollbackRequest,
 )
 from reportify.modules.reports.service import ReportService
 
@@ -66,6 +67,16 @@ async def report_diff(
     against: Annotated[UUID | None, Query()] = None,
 ) -> ReportDiff:
     return await service.diff(report_id, against=against)
+
+
+@router.post("/{report_id}/rollback", response_model=ReportRefView)
+async def rollback_report(
+    report_id: UUID,
+    payload: ReportRollbackRequest,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> ReportRefView:
+    """Publish an existing version as the new head (M25)."""
+    return await service.rollback(report_id, version=payload.version)
 
 
 @router.get("/{report_id}/download")

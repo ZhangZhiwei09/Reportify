@@ -152,18 +152,7 @@ class ReportService:
             report = await reports_repo.get_report(session, report_id)
             if report is None:
                 raise NotFound(f"report not found: {report_id}")
-            chain = []
-            cursor = report
-            seen: set[UUID] = set()
-            while cursor is not None and len(chain) < MAX_CHAIN:
-                if cursor.id in seen:
-                    break
-                seen.add(cursor.id)
-                chain.append(cursor)
-                if cursor.parent_report_id is None:
-                    break
-                cursor = await reports_repo.get_report(session, cursor.parent_report_id)
-        chain.reverse()
+            chain = await self._chain(session, report)
         return [
             ReportRevisionRead(
                 id=item.id,
@@ -172,9 +161,112 @@ class ReportService:
                 run_id=item.run_id,
                 content_hash=item.content_hash,
                 created_at=item.created_at,
+                rolled_back_from=self._rolled_back_from(item),
             )
             for item in chain
         ]
+
+    async def _chain(self, session: AsyncSession, report: ReportRef) -> list[ReportRef]:
+        """Oldest-first revision chain; bounded and cycle-safe."""
+        chain: list[ReportRef] = []
+        cursor: ReportRef | None = report
+        seen: set[UUID] = set()
+        while cursor is not None and len(chain) < MAX_CHAIN:
+            if cursor.id in seen:
+                break
+            seen.add(cursor.id)
+            chain.append(cursor)
+            if cursor.parent_report_id is None:
+                break
+            cursor = await reports_repo.get_report(session, cursor.parent_report_id)
+        chain.reverse()
+        return chain
+
+    @staticmethod
+    def _rolled_back_from(report: ReportRef) -> int | None:
+        marker = (report.lineage or {}).get("rollback")
+        if not isinstance(marker, dict):
+            return None
+        source = marker.get("source_version")
+        return int(source) if isinstance(source, int) else None
+
+    async def rollback(self, report_id: UUID, *, version: int) -> ReportRefView:
+        """Publish an older version as the new head (M25).
+
+        The bytes are copied, not re-rendered: the new revision keeps the exact
+        content (and hash) of the version it restores, while the chain records a
+        new node whose parent is the previous head.
+        """
+        async with self._session_factory() as session:
+            head = await reports_repo.get_report(session, report_id)
+            if head is None:
+                raise NotFound(f"report not found: {report_id}")
+            if head.version == version:
+                raise Conflict("report is already at this version")
+            chain = await self._chain(session, head)
+            target = next((item for item in chain if item.version == version), None)
+            if target is None:
+                raise NotFound(f"version {version} is not part of this report chain")
+
+            payload = self.file_path(target).read_bytes()
+            new_id = uuid4()
+            path = self._write(new_id, payload)
+            lineage = dict(target.lineage or {})
+            lineage["rollback"] = {
+                "source_report_id": str(target.id),
+                "source_version": target.version,
+                "restored_by": head.version,
+            }
+            report = await reports_repo.create_report(
+                session,
+                report_id=new_id,
+                task_id=head.task_id,
+                run_id=target.run_id,
+                title=target.title,
+                storage_path=path.name,
+                content_hash=hashlib.sha256(payload).hexdigest(),
+                lineage=lineage,
+                schema=target.schema,
+                version=head.version + 1,
+                parent_report_id=head.id,
+            )
+            task = await session.get(AnalysisTask, head.task_id)
+            if task is not None:
+                task.report_ref_id = report.id
+                await session.commit()
+
+        await self._notify_rollback(report, source_version=version, task_id=head.task_id)
+        return ReportRefView.model_validate(report)
+
+    async def _notify_rollback(
+        self,
+        report: ReportRef,
+        *,
+        source_version: int,
+        task_id: UUID,
+    ) -> None:
+        if self._notifications is None:
+            return
+        try:
+            await self._notifications.notify(
+                kind="report_generated",
+                level="info",
+                title=f"报告已回滚：{report.title}",
+                body=f"恢复 v{source_version}，当前 v{report.version}",
+                task_id=task_id,
+                run_id=report.run_id,
+                report_id=report.id,
+                payload={
+                    "version": report.version,
+                    "rolled_back_from": source_version,
+                    "renderer": renderer_mod.RENDERER_ID,
+                },
+            )
+        except Exception:  # noqa: BLE001 - a notification must not fail the rollback
+            logger.exception(
+                "failed to record rollback notification",
+                extra={"report_id": str(report.id)},
+            )
 
     async def diff(self, report_id: UUID, *, against: UUID | None = None) -> ReportDiff:
         """Structured schema diff against the parent (or an explicit revision)."""

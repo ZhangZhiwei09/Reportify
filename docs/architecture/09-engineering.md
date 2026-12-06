@@ -322,7 +322,7 @@ M20 让 migrate/api/worker 共享一个镜像，并在 CI 中构建镜像、起 
 M21 把工具注册表 upsert 改为 `ON CONFLICT` 原子写，并用两个真实 arq worker 验证「同一队列、
 恰好执行一次、可并发重叠」；M22 统一全仓 `ruff format` 并把它纳入 CI；M23 增加 MCP OAuth 设备码（RFC 8628）：服务端持有
 `device_code` 并后台轮询，管理台显示 `user_code` 与终态；M24 增加预注册 client 的 `private_key_jwt`
-（RS256 断言，私钥加密存储）。
+（RS256 断言，私钥加密存储）；M25 增加报告回滚（把历史版本字节复制为新版本，版本链标注来源）。
 未做：跨机器多 worker 压测。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
