@@ -180,7 +180,7 @@ class ComparisonBlock(BaseModel):
 | 模板 | `validate("cmp")` | `ok=True`，`sections == ["概览"]` |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `459 passed, 1 skipped in 227.51s` |
-| CI | PR #8 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47605120126`（PR #8） | `lint` / `image` success；`test` `460 passed, 2 warnings in 88.24s` |
 
 ## 10. Plan-Execution Diff
 
