@@ -204,7 +204,8 @@ sequenceDiagram
 | 无认证 | 支持 | 仅限本地/可信网络 |
 | Bearer Token | 支持 | 存入 `secret` |
 | OAuth 2.1 | **已实现（M15）** | 受保护资源发现 + 动态注册 + 授权码 PKCE；token 存 `secret`，自动刷新 |
-| 客户端凭据 / 设备码 | 不做 | 本地单用户场景不需要 |
+| 设备码（RFC 8628） | **已实现（M23）** | 无浏览器回跳场景；`device_code` 只留在服务端，后台轮询 token |
+| 客户端凭据 | 不做 | 本地单用户场景不需要 |
 
 ---
 
@@ -345,6 +346,12 @@ sequenceDiagram
 >
 > M17 补充：创建/更新 Server 时可提供 `oauth_client_id` 与 `oauth_client_secret`（预注册私有 client）。
 > client_id 存 `oauth_metadata.client_id`；client_secret 单独加密存 `secret`（name `mcp-oauth-client:<slug>`）。
+>
+> M23 补充：授权服务器公布 `device_authorization_endpoint` 时，`POST /api/v1/mcp/servers/{id}/oauth/device`
+> 发起设备码授权，返回 `user_code` 与验证地址；`device_code` 只留在 API 进程内，由后台任务按 AS 的
+> `interval` 轮询 token 端点（`authorization_pending` 继续、`slow_down` 间隔 +5s、`expired_token`/`access_denied` 终止）。
+> `GET .../oauth/device/{device_id}` 返回 `pending`/`authorized`/`expired`/`error`，不返回 `device_code`。
+> 会话不落库：进程重启后状态接口返回 404，操作者重新发起即可。
 > 配置了 client_id 时**跳过动态注册**；授权码与刷新请求以表单 `client_secret` 发送（client_secret_post）。
 
 ### 11.2 SSRF

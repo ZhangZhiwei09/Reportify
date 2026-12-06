@@ -30,6 +30,8 @@ from reportify.modules.mcp.schemas import (
     MCPServerUpdate,
     MCPTestResult,
     MCPToolView,
+    OAuthDeviceStart,
+    OAuthDeviceStatus,
     OAuthStart,
 )
 
@@ -148,6 +150,49 @@ async def start_oauth(
     return OAuthStart(
         authorization_url=start.authorization_url,
         redirect_uri=start.redirect_uri,
+    )
+
+
+@router.post("/servers/{server_id}/oauth/device", response_model=OAuthDeviceStart)
+async def start_oauth_device(
+    server_id: UUID,
+    oauth: Annotated[MCPOAuthService, Depends(get_mcp_oauth)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> OAuthDeviceStart:
+    """Start an RFC 8628 device authorization (M23).
+
+    The response carries the human-readable code; the device code stays server
+    side and is polled by a background task.
+    """
+    redirect_uri = settings.public_base_url.rstrip("/") + "/api/v1/mcp/oauth/callback"
+    try:
+        session = await oauth.start_device(server_id, redirect_uri=redirect_uri)
+    except OAuthError as exc:
+        raise InvalidArgument(exc.detail) from exc
+    return OAuthDeviceStart(
+        device_id=session.device_id,
+        user_code=session.user_code,
+        verification_uri=session.verification_uri,
+        verification_uri_complete=session.verification_uri_complete,
+        expires_in=session.expires_in,
+        interval=int(session.interval),
+    )
+
+
+@router.get("/servers/{server_id}/oauth/device/{device_id}", response_model=OAuthDeviceStatus)
+async def oauth_device_status(
+    server_id: UUID,
+    device_id: str,
+    oauth: Annotated[MCPOAuthService, Depends(get_mcp_oauth)],
+) -> OAuthDeviceStatus:
+    session = oauth.device_status(device_id, server_id)
+    return OAuthDeviceStatus(
+        device_id=session.device_id,
+        server_id=session.server_id,
+        status=session.status,
+        user_code=session.user_code,
+        verification_uri=session.verification_uri,
+        error=session.error,
     )
 
 

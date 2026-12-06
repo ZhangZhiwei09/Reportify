@@ -24,6 +24,13 @@
     <p class="notice">新发现的工具默认按写入工具处理，且默认未授权。</p>
   </div>
 </section>
+<section class="card" id="device-panel" hidden>
+  <div class="card-head"><h2>设备码授权</h2><button id="device-close" class="btn">关闭</button></div>
+  <p>在任意浏览器打开验证地址，输入下面的代码：</p>
+  <p><strong id="device-code">----</strong></p>
+  <p class="meta">验证地址：<a id="device-uri" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+  <p id="device-hint" class="meta"></p>
+</section>
 <section class="card">
   <div class="card-head"><h2>工具与授权</h2><span id="tools-hint" class="meta">选择 Server 查看工具</span></div>
   <table class="table">

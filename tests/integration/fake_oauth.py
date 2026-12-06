@@ -29,6 +29,12 @@ class FakeOAuthServer:
         client_id: str = "test-client",
         client_secret: str | None = None,
         allow_registration: bool = True,
+        device: bool = False,
+        device_interval: int = 1,
+        device_expires_in: int = 30,
+        device_auto_approve_after: int | None = None,
+        device_deny_after: int | None = None,
+        device_slow_down_polls: int = 0,
     ) -> None:
         self.port = free_port()
         self.issuer = f"http://127.0.0.1:{self.port}"
@@ -37,11 +43,19 @@ class FakeOAuthServer:
         self.client_id = client_id
         self.client_secret = client_secret
         self.allow_registration = allow_registration
+        self.device = device
+        self.device_interval = device_interval
+        self.device_expires_in = device_expires_in
+        self.device_auto_approve_after = device_auto_approve_after
+        self.device_deny_after = device_deny_after
+        self.device_slow_down_polls = device_slow_down_polls
         self.codes: dict[str, dict[str, str]] = {}
+        self.device_codes: dict[str, dict[str, Any]] = {}
         self.refresh_tokens: set[str] = set()
         self.access_tokens: set[str] = set()
         self.refresh_calls = 0
         self.token_calls = 0
+        self.device_polls = 0
         self._counter = 0
         self.app = FastAPI()
         self._routes()
@@ -96,6 +110,8 @@ class FakeOAuthServer:
             }
             if self.allow_registration:
                 document["registration_endpoint"] = f"{self.issuer}/register"
+            if self.device:
+                document["device_authorization_endpoint"] = f"{self.issuer}/device"
             return document
 
         @app.post("/register")
@@ -136,6 +152,35 @@ class FakeOAuthServer:
                 status_code=302,
             )
 
+        @app.post("/device")
+        async def device_authorization(
+            client_id: str | None = Form(default=None),
+            scope: str | None = Form(default=None),
+        ) -> JSONResponse:
+            if not self.device:
+                return JSONResponse({"error": "unsupported_grant_type"}, status_code=400)
+            self._counter += 1
+            code = f"device-{self._counter}"
+            user_code = f"CODE-{self._counter:04d}"
+            self.device_codes[code] = {
+                "state": "pending",
+                "polls": 0,
+                "deadline": time.monotonic() + self.device_expires_in,
+                "client_id": client_id,
+            }
+            return JSONResponse(
+                {
+                    "device_code": code,
+                    "user_code": user_code,
+                    "verification_uri": f"{self.issuer}/device/verify",
+                    "verification_uri_complete": (
+                        f"{self.issuer}/device/verify?user_code={user_code}"
+                    ),
+                    "expires_in": self.device_expires_in,
+                    "interval": self.device_interval,
+                }
+            )
+
         @app.post("/token")
         async def token(
             grant_type: str = Form(...),
@@ -145,10 +190,13 @@ class FakeOAuthServer:
             refresh_token: str | None = Form(default=None),
             client_id: str | None = Form(default=None),
             client_secret: str | None = Form(default=None),
+            device_code: str | None = Form(default=None),
         ) -> JSONResponse:
             self.token_calls += 1
             if self.client_secret is not None and client_secret != self.client_secret:
                 return JSONResponse({"error": "invalid_client"}, status_code=401)
+            if grant_type == "urn:ietf:params:oauth:grant-type:device_code":
+                return self._device_token(device_code)
             if grant_type == "authorization_code":
                 stored = self.codes.pop(code or "", None)
                 if stored is None or code_verifier is None:
@@ -166,6 +214,31 @@ class FakeOAuthServer:
                     return JSONResponse({"error": "invalid_grant"}, status_code=400)
                 return self._issue(refresh_token=refresh_token)
             return JSONResponse({"error": "unsupported_grant_type"}, status_code=400)
+
+    def _device_token(self, device_code: str | None) -> JSONResponse:
+        """RFC 8628 §3.5 polling outcomes, driven by the test knobs."""
+        stored = self.device_codes.get(device_code or "")
+        if stored is None:
+            return JSONResponse({"error": "invalid_grant"}, status_code=400)
+        self.device_polls += 1
+        stored["polls"] += 1
+        if time.monotonic() > stored["deadline"]:
+            return JSONResponse({"error": "expired_token"}, status_code=400)
+        if stored["polls"] <= self.device_slow_down_polls:
+            return JSONResponse({"error": "slow_down"}, status_code=400)
+        if self.device_deny_after is not None and stored["polls"] >= self.device_deny_after:
+            stored["state"] = "denied"
+        if stored["state"] == "denied":
+            return JSONResponse({"error": "access_denied"}, status_code=400)
+        if (
+            stored["state"] == "pending"
+            and self.device_auto_approve_after is not None
+            and stored["polls"] >= self.device_auto_approve_after
+        ):
+            stored["state"] = "approved"
+        if stored["state"] != "approved":
+            return JSONResponse({"error": "authorization_pending"}, status_code=400)
+        return self._issue()
 
     def _issue(self, *, refresh_token: str | None = None) -> JSONResponse:
         self._counter += 1

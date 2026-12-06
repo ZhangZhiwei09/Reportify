@@ -6,6 +6,11 @@
   const toolsHint = document.getElementById("tools-hint");
   const auditList = document.getElementById("audit-list");
   const form = document.getElementById("server-form");
+  const devicePanel = document.getElementById("device-panel");
+  const deviceCode = document.getElementById("device-code");
+  const deviceUri = document.getElementById("device-uri");
+  const deviceHint = document.getElementById("device-hint");
+  let deviceTimer = null;
 
   async function grant(tool, allowed) {
     try {
@@ -92,6 +97,50 @@
     }
   }
 
+  function stopDevice() {
+    if (deviceTimer) {
+      clearInterval(deviceTimer);
+      deviceTimer = null;
+    }
+  }
+
+  function finishDevice(message, kind) {
+    stopDevice();
+    deviceHint.textContent = message;
+    RF.toast(message, kind);
+  }
+
+  async function startDevice(server) {
+    try {
+      const started = await RF.post("/mcp/servers/" + server.id + "/oauth/device");
+      stopDevice();
+      devicePanel.hidden = false;
+      deviceCode.textContent = started.user_code;
+      deviceUri.textContent = started.verification_uri;
+      deviceUri.href = started.verification_uri_complete || started.verification_uri;
+      deviceHint.textContent = "等待批准（" + server.name + "）…";
+      deviceTimer = setInterval(async function () {
+        try {
+          const status = await RF.get(
+            "/mcp/servers/" + server.id + "/oauth/device/" + started.device_id
+          );
+          if (status.status === "authorized") {
+            finishDevice("设备码授权完成，可以测试连接了");
+            loadServers();
+          } else if (status.status === "expired") {
+            finishDevice("设备码已过期，请重新发起", "error");
+          } else if (status.status === "error") {
+            finishDevice("授权失败：" + (status.error || "unknown"), "error");
+          }
+        } catch (error) {
+          finishDevice("查询授权状态失败：" + error.message, "error");
+        }
+      }, 2000);
+    } catch (error) {
+      RF.toast("发起设备码授权失败：" + error.message, "error");
+    }
+  }
+
   function renderServer(server) {
     const item = RF.el("li", undefined, "list-item selectable");
     const label = RF.el("span");
@@ -112,6 +161,13 @@
         authorize(server);
       });
       actions.appendChild(connect);
+      actions.appendChild(document.createTextNode(" "));
+      const device = RF.el("button", "设备码", "btn");
+      device.addEventListener("click", function (event) {
+        event.stopPropagation();
+        startDevice(server);
+      });
+      actions.appendChild(device);
       actions.appendChild(document.createTextNode(" "));
     }
     const test = RF.el("button", "测试", "btn");
@@ -194,6 +250,10 @@
 
   document.getElementById("refresh").addEventListener("click", loadServers);
   document.getElementById("load-audits").addEventListener("click", loadAudits);
+  document.getElementById("device-close").addEventListener("click", function () {
+    stopDevice();
+    devicePanel.hidden = true;
+  });
 
   const params = new URLSearchParams(window.location.search);
   const oauthState = params.get("oauth");

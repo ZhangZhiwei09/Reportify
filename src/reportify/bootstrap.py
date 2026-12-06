@@ -183,6 +183,7 @@ async def build_services(
 
 
 async def close_services(services: Services) -> None:
+    await services.mcp_oauth.aclose()
     await services.runtime.shutdown()
     await services.connector_registry.close_all()
     await services.engine.dispose()
