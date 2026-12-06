@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from reportify.core.errors import Conflict, ConversationBusy
+from reportify.core.history import encode as encode_history
 from reportify.db.models import AnalysisTask, TaskRun
 
 ACTIVE_RUN_STATUSES = ("queued", "running", "waiting_approval")
@@ -170,7 +171,8 @@ async def finish_run(
     if usage is not None:
         run.usage = usage
     if history_blob is not None:
-        run.history_blob = history_blob
+        # M40: gzip+base64 keeps the JSONB column compact; readers accept both shapes.
+        run.history_blob = encode_history(history_blob)
     if error is not None:
         run.error = error
     await session.commit()
@@ -245,7 +247,7 @@ async def mark_waiting_approval(
     run.status = "waiting_approval"
     run.pending_approvals = approvals
     if history_blob is not None:
-        run.history_blob = history_blob
+        run.history_blob = encode_history(history_blob)
     await session.commit()
 
 

@@ -607,8 +607,8 @@ erDiagram
 ## 13. Open Questions
 
 1. `history_blob` 按 run 全量保存，还是按 message 增量保存？当前选择全量，简单但体积增长快。
-   - **结论**：维持全量（M14 只压缩送入模型的上下文，不改存储形态）。
-   - **Backlog**：B3。
+   - **结论**（M40）：维持按 run 全量，但存储形态改为 `gzip:<base64>`（`core/history.py`）；
+     读路径兼容旧的纯 JSON 数组。不做按 message 的增量存储。
 2. `run_event` 是否需要单独归档表，还是直接删除过期数据？
    - **结论**（M12）：按保留期直接删除（`retention_run_event_days`，默认 90 天），不建归档表。
      证据：`modules/maintenance/service.py`、`tests/integration/test_maintenance.py`。

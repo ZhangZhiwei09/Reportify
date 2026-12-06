@@ -156,7 +156,9 @@ class TaskRun(Base, TimestampMixin):
         default=list,
         server_default=text("'[]'::jsonb"),
     )
-    history_blob: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    # M40: gzip+base64 string written by core.history; rows from before M40 hold a
+    # plain JSON array. Always read through core.history.decode, never directly.
+    history_blob: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
     error: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     cancel_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
