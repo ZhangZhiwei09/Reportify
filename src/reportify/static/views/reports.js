@@ -4,6 +4,8 @@
   const rows = document.getElementById("report-rows");
   const lineage = document.getElementById("report-lineage");
   const revisionPanel = document.getElementById("report-diff");
+  const rollbackVersion = document.getElementById("rollback-version");
+  let selectedReport = null;
 
   async function showLineage(report) {
     lineage.textContent = JSON.stringify(report.lineage, null, 2);
@@ -12,8 +14,9 @@
   function revisionLines(report, revisions) {
     const lines = revisions.map(function (item) {
       const marker = item.id === report.id ? "  ← 当前" : "";
+      const rolledBack = item.rolled_back_from ? " · 回滚自 v" + item.rolled_back_from : "";
       return "v" + item.version + " · " + item.title + " · " +
-        RF.formatTime(item.created_at) + marker;
+        RF.formatTime(item.created_at) + rolledBack + marker;
     });
     return ["版本链：", ...lines].join("\n");
   }
@@ -48,6 +51,7 @@
   }
 
   async function showRevisions(report) {
+    selectedReport = report;
     revisionPanel.textContent = "加载版本链…";
     try {
       const revisions = await RF.get("/reports/" + report.id + "/revisions");
@@ -61,6 +65,28 @@
       revisionPanel.textContent = lines.join("\n");
     } catch (error) {
       revisionPanel.textContent = "读取版本失败：" + error.message;
+    }
+  }
+
+  async function rollback() {
+    if (!selectedReport) {
+      RF.toast("先选择一份报告", "error");
+      return;
+    }
+    const version = Number(rollbackVersion.value);
+    if (!version || version < 1) {
+      RF.toast("请输入要回滚的版本号", "error");
+      return;
+    }
+    try {
+      const created = await RF.post("/reports/" + selectedReport.id + "/rollback", {
+        version: version
+      });
+      RF.toast("已回滚为 v" + created.version);
+      rollbackVersion.value = "";
+      load();
+    } catch (error) {
+      RF.toast("回滚失败：" + error.message, "error");
     }
   }
 
@@ -117,5 +143,6 @@
   }
 
   document.getElementById("refresh").addEventListener("click", load);
+  document.getElementById("rollback-run").addEventListener("click", rollback);
   load();
 })();

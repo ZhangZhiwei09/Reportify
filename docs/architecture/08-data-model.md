@@ -394,6 +394,8 @@
 ### 6.18 `report_ref`
 
 > 已含版本链（M9）。渲染由 `echarts-v1` 完成，表内保存原始 Report Schema 供 diff 使用。
+> M25 起回滚不新增列：新版本复制目标版本的字节与 `content_hash`，`parent_report_id` 指向回滚前的当前版本，
+> 来源版本记在 `lineage.rollback`。
 
 | 字段 | 类型 | 约束 | 说明 |
 | --- | --- | --- | --- |
@@ -404,7 +406,7 @@
 | `format` | text | NOT NULL DEFAULT `'html'` | |
 | `storage_path` | text | NOT NULL | 文件相对路径 |
 | `content_hash` | text | NOT NULL | |
-| `lineage` | JSONB | NOT NULL DEFAULT `{}` | 数据源、SQL、口径、样本量、耗时 |
+| `lineage` | JSONB | NOT NULL DEFAULT `{}` | 数据源、SQL、口径、样本量、耗时；回滚版本额外含 `rollback`（`source_report_id` / `source_version` / `restored_by`，M25） |
 | `schema` | JSONB | NULL | 经校验的 Report Schema（M9 起写入；老数据为空） |
 | `version` | int | NOT NULL DEFAULT 1 | Task 内递增 |
 | `parent_report_id` | UUID | FK → `report_ref.id`, NULL, SET NULL | 上一版 |
