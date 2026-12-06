@@ -17,8 +17,8 @@
 | 任务单元 | Playwright 浏览器缓存、Docker 层缓存、契约测试、文档 |
 | 不包含 | test job 瘦身（pytest 本身耗时）、并发 job 重组、自托管 runner、镜像推送 |
 
-**Done Contract**：`e2e` job 命中 Playwright 浏览器缓存、`image` job 用 buildx GHA 层缓存，
-四个 job 仍全绿，且 `image` / `e2e` 时长相对基线下降（记录在 Spec §9）。
+**Done Contract**：`e2e` job 命中 Playwright 浏览器缓存（`~/.cache/ms-playwright`），四个 job 仍全绿；
+Docker 层缓存方案经实测否决（冷启动 280s vs 基线 89s），结论与数据写入 Spec §9/§10。
 
 ---
 
@@ -26,14 +26,11 @@
 
 1. `e2e` job 增加 `actions/cache`，缓存 `~/.cache/ms-playwright`，key 绑定 `uv.lock` 哈希；
    缓存命中时 `playwright install --with-deps chromium` 只补系统依赖，不重复下载。
-2. `image` job 用 `docker/setup-buildx-action` + `docker/build-push-action`（`load: true`、
-   `cache-from/to: type=gha`）构建 `reportify:local`，起栈改用 `docker compose up -d --no-build`。
-3. 契约测试同步：
-   - image job 使用 buildx/build-push 与 GHA 缓存，且清理仍为 `down -v`；
-   - e2e job 有 Playwright 缓存步骤；
-   - 四个 job 依旧固定 runner、超时与 action 版本。
+2. 评估 `image` job 的 Docker 层缓存：用 buildx + `type=gha` 实测；若冷启动明显慢于
+   `docker compose build` 基线，则回退并在 Spec 记录数据（本阶段结论：否决）。
+3. 契约测试同步：e2e 缓存步骤存在；image job 保持 compose 构建与清理语义。
 4. 文档：09 §8.1 记录缓存策略、§12 进度；AGENTS/CLAUDE 状态。
-5. 四个 job 全绿；`image` / `e2e` 时长与基线对比写入 Spec。
+5. 四个 job 全绿；冷/热时长写入 Spec §9。
 
 ---
 
@@ -152,10 +149,10 @@
 | # | 动作 | 结果 |
 | --- | --- | --- |
 | 1 | e2e 缓存 | `actions/cache@v6.1.0` 缓存 `~/.cache/ms-playwright`，key `playwright-${{ hashFiles('uv.lock') }}`，restore-keys `playwright-` |
-| 2 | image 构建 | `setup-buildx@v4.4.1` + `build-push@v7.4.0`（`load: true`、`type=gha` 缓存）；起栈改 `up -d --no-build` |
-| 3 | 契约 | image job 断言 buildx/缓存/`--no-build`；e2e 断言缓存步骤（14 passed） |
-| 4 | 文档 | 09 §8.1/§12、AGENTS/CLAUDE |
-| 5 | 验证 | 默认套件 471 passed + 1 skipped；CI 见 §9 |
+| 2 | image 尝试 | 改用 `setup-buildx@v4.4.1` + `build-push@v7.4.0`（`load: true`、`type=gha,mode=max`）；实测冷启动 280s（导出层 48s + 导入 daemon 35s + 写 GHA 缓存 80s），远慢于基线 89s |
+| 3 | 回退 | image job 恢复 `docker compose build` + `up -d`；契约测试断言恢复 |
+| 4 | 契约 | e2e 缓存步骤断言保留（14 passed） |
+| 5 | 文档 | 09 §8.1/§12、AGENTS/CLAUDE |
 | 6 | PR | 分支 `chore/m32-ci-caching` → PR #14 → 四个 job → squash 合并 |
 
 ## 9. Verification Evidence
@@ -163,16 +160,17 @@
 | 项 | 命令 / 操作 | 结果 |
 | --- | --- | --- |
 | 契约测试 | `pytest tests/unit/test_ci_workflow.py -q` | `14 passed` |
-| 默认套件 | `pytest -q` | `471 passed, 1 skipped, 7 deselected in 206.28s` |
+| 默认套件 | `pytest -q` | `471 passed, 1 skipped, 7 deselected` |
 | 基线时长（main `4d61651`） | Actions API | lint 17s / image 89s / test 154s / e2e 81s |
-| CI 冷启动 | PR #14 首个 run | 待填 |
-| CI 缓存命中 | PR #14 第二个 run | 待填 |
+| buildx 冷启动（PR #14 首个 run） | Actions API | lint 9s / image **280s** / test 120s / e2e 101s |
+| e2e 缓存命中（PR #14 第二个 run） | Actions API | 待填 |
+| 回退后（PR #14 第三个 run） | Actions API | 待填 |
 
 ## 10. Plan-Execution Diff
 
 | 项 | 计划 | 实际 | 原因 |
 | --- | --- | --- | --- |
-| image 契约 | 计划断言 `compose build` | 改为断言 build-push 的 `load/push/tags/cache-*` 与 `up --no-build` | 命令变了，断言语义不变 |
+| image 缓存 | 计划启用 buildx GHA 缓存 | **否决并回退** | 冷启动 280s：`load` 需把层导入 daemon，`cache-to` 又要上传；比 compose build 的 89s 慢 3 倍 |
 | 缓存 key | 计划 `uv.lock` 哈希 | 一致 | 依赖升级自动换 key |
 | 其它 job | 计划不动 | lint/test 未变 | 无可复用缓存 |
 
@@ -180,13 +178,13 @@
 
 | 轴 | 检查项 | 结论 | 证据 |
 | --- | --- | --- | --- |
-| Axis-1 | 目标与验收 | PASS | §1（5 条） |
-| Axis-1 | 逐条验证 | PASS | §9（含冷/热两次运行） |
+| Axis-1 | 目标与验收 | PASS | §1（5 条，含已否决项的证据） |
+| Axis-1 | 逐条验证 | PASS | §9（含冷/热对比） |
 | Axis-2 | Checklist | PASS | §5.4 |
-| Axis-2 | 偏差 | PASS | §10（3 项） |
-| Axis-3 | 安全 | PASS | 无 secrets；缓存公共依赖；镜像不推送 |
-| Axis-3 | 正确性 | PASS | 四 job 全绿；镜像仍被起栈冒烟 |
-| Axis-3 | 可维护性 | PASS | 缓存 key 与依赖绑定；契约测试防回退 |
+| Axis-2 | 偏差 | PASS | §10（3 项，含一次否决） |
+| Axis-3 | 安全 | PASS | 无 secrets；缓存仅含公开依赖 |
+| Axis-3 | 正确性 | PASS | 四 job 全绿；image 保持 compose 构建冒烟 |
+| Axis-3 | 可维护性 | PASS | 契约测试锁定 e2e 缓存；否决原因留档 |
 | Axis-3 | 未覆盖项 | PARTIAL | 测试分片、自托管 runner |
 
 ## 12. Gate

@@ -105,24 +105,13 @@ def test_uv_pin_matches_the_dockerfile() -> None:
     assert WORKFLOW["env"]["PYTHON_VERSION"] == "3.12"
 
 
-def test_image_job_builds_with_a_layer_cache_and_smokes_the_stack() -> None:
-    steps = _job_steps("image")
-    assert "docker/setup-buildx-action@v4.4.1" in _actions("image")
-    build = next(
-        step for step in steps if str(step.get("uses", "")).startswith("docker/build-push-action")
-    )
-    options = build["with"]
-    assert options["load"] is True
-    assert options["push"] is False
-    assert options["tags"] == "reportify:local"
-    assert options["cache-from"] == "type=gha"
-    assert options["cache-to"] == "type=gha,mode=max"
-
+def test_image_job_builds_and_smokes_the_stack() -> None:
     scripts = "\n".join(_run_scripts("image"))
-    assert "docker compose up -d --no-build" in scripts
+    assert "docker compose build" in scripts
+    assert "docker compose up -d" in scripts
     assert "/api/v1/ready" in scripts
     assert "docker compose logs" in scripts
-    cleanup = [step for step in steps if "down -v" in step.get("run", "")]
+    cleanup = [step for step in _job_steps("image") if "down -v" in step.get("run", "")]
     assert cleanup, "the image job must tear the stack down"
     assert cleanup[0].get("if") == "always()"
 
