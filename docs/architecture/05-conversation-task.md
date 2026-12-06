@@ -293,6 +293,14 @@ UI 不直接写入 `task_run` 或 `run_event`；所有状态变更经服务层�
 ## 12. Open Questions
 
 1. Task 创建由 Runtime 自动判断，还是 UI 强制用户选择「新分析 / 修改当前」？
+   - **结论**：两者都有——请求可显式带 `task_id`；缺省时由服务端 `_resolve_task` 解析归属。
+     证据：`modules/conversation/service.py`（`send_message` / `_resolve_task`）。
 2. `planning` 是否需要独立持久化阶段，还是并入首次 Run 的 `plan` 事件与 `analysis_plan` 消息？
+   - **结论**：并入 `plan` 事件，不单独持久化阶段。证据：`core/events.py`（事件白名单含 `plan`）。
 3. 同一 Conversation 的多个 Task 是否需要在 UI 中并列展示，还是只显示当前 Task？
+   - **结论**：只显示当前 Task；`analysis.js` 只维护单个 `state.taskId`。
+     证据：`src/reportify/static/views/analysis.js`。
 4. 审批恢复的超时时间与通知方式（站内/桌面）如何设定？
+   - **结论**（M11/M12）：默认 900s 自动拒绝（`approval_timeout_seconds`，0 关闭）；通知走站内事件 +
+     可选 webhook，不做桌面通知。证据：`modules/notifications/service.py`、`tests/integration/test_approval_timeout.py`。
+

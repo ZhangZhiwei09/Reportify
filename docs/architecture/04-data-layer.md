@@ -321,7 +321,18 @@ Pandas 是 MVP 引擎；接口不暴露 Pandas 类型给上层工具契约。
 ## 11. Open Questions
 
 1. 驱动选择 `asyncpg` 还是 `psycopg 3`？两者在超时与取消语义上有差异，需要 PoC。
+   - **结论**（M1）：选 `asyncpg`（`postgresql+asyncpg://`）。证据：`core/config.py`（`PostgresDsn`）、
+     `modules/connectors/postgres.py`。
 2. Profiling 采样用 `TABLESAMPLE` 还是 `ORDER BY random()`？后者在大表上代价高。
+   - **结论**：都不用——按 `LIMIT sample_size`（默认 10k，上限 100k）取前 N 行；触顶时写入 warning。
+     证据：`modules/connectors/profiling.py`。已知局限：head sampling 对有序表有偏。
 3. 聚合下推的覆盖范围：MVP 是否只支持单表 `group_by`？
+   - **结论**：是——Query Builder 只构造单表 + 多列 `group_by`；跨表/复杂聚合由 Analysis Engine 在
+     pandas 侧完成。证据：`modules/connectors/query_builder.py`、`modules/analysis/compute.py`。
 4. PII 检测是否引入规则库，还是只做保守的样本脱敏？
+   - **结论**：两者都没做——profiling 会把前 20 个去重**原值**写入 `sample_values`。
+   - **Backlog**：B4 —— 安全项，接入含个人信息的数据源之前必须处理。
 5. 是否需要保存分析结果的统计摘要，以支持报告离线复现？
+   - **结论**：未做，`dataset_snapshot` 只存 SQL 与元数据。
+   - **Backlog**：B2。
+

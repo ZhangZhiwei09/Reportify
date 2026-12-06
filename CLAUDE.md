@@ -7,14 +7,16 @@
 
 ## 项目
 
-Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M34 已实现（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线、工程门禁）。测试基线 482 passed + 1 skipped（Windows 本机）；CI（Ubuntu）483 passed；浏览器 E2E 10 passed；覆盖率门禁 91%，整体 87%。
+Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M35 已实现（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线、工程门禁、文档资产）。测试基线 487 passed + 1 skipped（Windows 本机）；CI（Ubuntu）488 passed；浏览器 E2E 10 passed；覆盖率门禁 91%，整体 87%。
 
 ## 必读
 
 1. `docs/architecture/README.md` — 架构索引。
 2. `docs/architecture/08-data-model.md` — 字段与实体真相源。
 3. `mydocs/specs/` 最新 Spec — 当前任务与恢复锚点。
-4. `prompt.md` — 原始需求，**在 §11.2 截断**，§12+ 缺失。
+4. `mydocs/codemap/` — 代码地形图：先读哪里、改这里牵动谁、怎么验证。
+5. `mydocs/backlog.md` — 明确不做的条目与触发条件（架构文档的 `**Backlog**：Bn` 指向这里）。
+6. `prompt.md` — 原始需求，**在 §11.2 截断**，§12+ 缺失。
 
 ## 工作方式（SDD-RIPER-ONE）
 
@@ -47,6 +49,8 @@ Python 3.12、FastAPI、SQLAlchemy 2.0 async、Pydantic v2、Alembic、uv、Pyda
 - 新增/改名 `Settings` 字段必须同步 `.env.example`（`tests/unit/test_env_example.py` 双向校验）。
 - 迁移必须可逆（`test_migration_roundtrip.py` 跑 `upgrade → downgrade base → upgrade`）。
 - 覆盖率门禁：security + runtime + SSRF + Query Builder ≥70%，CI 的 `coverage report --fail-under=70` 强制。
+- 架构文档的 Open Questions 每条必须有 `**结论**` / `**Backlog**` / `**待 PoC**`（`tests/unit/test_architecture_docs.py`）；
+  `**Backlog**：Bn` 必须能在 `mydocs/backlog.md` 找到。
 - 没有测试、日志或用户验收，不得宣布完成。
 
 ## 恢复

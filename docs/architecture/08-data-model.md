@@ -601,7 +601,18 @@ erDiagram
 ## 13. Open Questions
 
 1. `history_blob` 按 run 全量保存，还是按 message 增量保存？当前选择全量，简单但体积增长快。
+   - **结论**：维持全量（M14 只压缩送入模型的上下文，不改存储形态）。
+   - **Backlog**：B3。
 2. `run_event` 是否需要单独归档表，还是直接删除过期数据？
+   - **结论**（M12）：按保留期直接删除（`retention_run_event_days`，默认 90 天），不建归档表。
+     证据：`modules/maintenance/service.py`、`tests/integration/test_maintenance.py`。
 3. `dataset_snapshot` 是否需要保存结果摘要（统计值）以支持离线复现？当前只存 SQL 与元数据。
+   - **结论**：未做。
+   - **Backlog**：B2。
 4. 是否为 `message.payload` 定义 JSON Schema 版本字段，以支持未来结构演进？
+   - **结论**：未定义版本字段。
+   - **Backlog**：B11。
 5. 报告文件默认使用独立 `reports_dir`；是否需要在 workspace 下保留示例产物，需与 §12+ Report Engine 对齐。
+   - **结论**（M7）：独立 `reports_dir`，workspace 不保留示例产物；报告为单文件 HTML。
+     证据：`core/config.py`（`reports_dir`）、`modules/reports/service.py`。
+

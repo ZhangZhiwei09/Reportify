@@ -398,6 +398,14 @@ mcp_toolsets = [
 ## 16. Open Questions
 
 1. 审批恢复是否在 MVP 实现，还是先只做「拒绝写工具」？
+   - **结论**（M11/M16）：已实现，含超时自动拒绝与跨进程恢复。证据：`tests/integration/test_approvals.py`、
+     `tests/integration/test_approval_timeout.py`、`tests/integration/test_cross_process_approvals.py`。
 2. Skill 自动匹配采用关键词还是让 Agent 自行选择？当前设计：索引注入 + `load_skill` 工具。
+   - **结论**：维持「索引注入 + `load_skill` 工具」，不做自动匹配。证据：`modules/workspace/loader.py`
+     （`skills_index`）、`modules/tools/builtin.py`。
 3. 历史 blob 按 run 全量保存的存储增长是否需要更早引入压缩？
+   - **结论**：M14 只压缩**送入模型**的上下文（`modules/runtime/context.py`），存储仍是全量。
+   - **Backlog**：B3 —— 存储侧压缩/归档。
 4. 交互式 run 是否需要支持「暂停后继续」，还是只支持取消后重跑？
+   - **结论**：不做暂停/继续；只支持「取消后重跑」与「审批后继续」（05 §MVP 限制）。
+

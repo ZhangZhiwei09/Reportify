@@ -366,6 +366,14 @@ static/
 ## 11. Open Questions
 
 1. 是否需要在 MVP 提供简易登录页，还是仅靠本地绑定 + 可选 Token？
+   - **结论**（M5/M18）：不做登录页；本地绑定 + 可选 `REPORTIFY_AUTH_TOKEN` 请求头。
+     证据：`api/deps.py`、`tests/integration/test_auth_and_recovery.py`。
 2. ~~定时任务的创建/编辑 UI 是否在 §12+ 一并设计？~~ 已在 M8 落地（`/scheduler` + `/schedules`）。
+   - **结论**（M8）：已结案。
 3. MCP 审计页是否需要导出 CSV？
+   - **结论**：未做，`/mcp` 只读展示审计。
+   - **Backlog**：B7。
 4. 报告库的搜索与筛选需要支持到什么粒度？
+   - **结论**：未做，`/reports` 只按时间列出。
+   - **Backlog**：B6。
+

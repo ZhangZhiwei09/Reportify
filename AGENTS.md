@@ -9,7 +9,7 @@
 
 Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入数据源或 MCP 工具，用自然语言提出分析需求，Agent 规划并调用工具，Python 完成确定性计算，最终生成带 ECharts 图表、指标口径与数据来源的静态 HTML 报告。
 
-当前阶段：**架构设计 V3 已完成，M0–M34 已实现**（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、运维加固、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线、工程门禁）。测试基线：482 passed + 1 skipped（Windows 本机，无 symlink 权限）；CI（Ubuntu）483 passed；浏览器 E2E 10 passed；覆盖率门禁 91%（security + runtime + SSRF + Query Builder），整体 87%。
+当前阶段：**架构设计 V3 已完成，M0–M35 已实现**（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、运维加固、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线、工程门禁、文档资产）。测试基线：487 passed + 1 skipped（Windows 本机，无 symlink 权限）；CI（Ubuntu）488 passed；浏览器 E2E 10 passed；覆盖率门禁 91%（security + runtime + SSRF + Query Builder），整体 87%。
 
 ---
 
@@ -18,8 +18,10 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入�
 1. `docs/architecture/README.md`：架构索引与阅读顺序。
 2. `docs/architecture/08-data-model.md`：实体与字段的真相源。
 3. `mydocs/specs/` 下最新 Spec：当前任务、决策、进度与恢复锚点。
-4. `prompt.md`：原始需求；**注意在 §11.2 处截断**，§12+ 未提供。
-5. `docs/reportify-design-demos/`：管理台与报告的视觉基线。
+4. `mydocs/codemap/`：代码地形图（先读哪里、牵动面、验证入口）；**不是**架构文档的替代品。
+5. `mydocs/backlog.md`：明确不做的条目与触发条件；架构文档的 `**Backlog**：Bn` 指向这里。
+6. `prompt.md`：原始需求；**注意在 §11.2 处截断**，§12+ 未提供。
+7. `docs/reportify-design-demos/`：管理台与报告的视觉基线。
 
 冲突时以 Spec 为准；Spec 与架构文档冲突时，先修正 Spec，再同步架构文档。
 
@@ -42,7 +44,7 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入�
 
 ## 4. 当前阶段边界
 
-**已完成**：`docs/architecture/` 下的 V3 设计文档（§1–§11 范围）、项目规则文件，以及 M0–M34 实现。
+**已完成**：`docs/architecture/` 下的 V3 设计文档（§1–§11 范围）、项目规则文件，以及 M0–M35 实现。
 
 **下一步**：按需补工程化与产品深度（跨主机压测、移动端适配等），每一项仍先落 Spec 再编码。
 
@@ -118,6 +120,7 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入�
 | 安全模块 | 负面用例：SSRF、越权、注入、脱敏 |
 | API/UI | 错误模型、SSE 重放、XSS 转义 |
 | 配置 / 工程门禁 | `.env.example` 与 `Settings` 同步、覆盖率门禁、依赖更新配置（M34） |
+| 文档资产 | Open Questions 每条带结论、`**Backlog**：Bn` 可在 `mydocs/backlog.md` 解析、CodeMap 结构完整（M35） |
 
 覆盖率：核心安全与 Runtime ≥70%，由 CI 的 `coverage report --fail-under=70` 强制；
 迁移必须可逆；两条都由 M34 的门禁执行，不再依赖人工记得。
@@ -132,5 +135,6 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：接入�
 
 1. 读 `docs/architecture/README.md`。
 2. 读 `mydocs/specs/` 最新文件的状态、Plan、Execute Log 与 Checkpoint。
-3. 运行 `git status` 确认工作区；不要执行 `git clean`。
-4. 复述目标、当前阶段与下一步，再等待指令。
+3. 读 `mydocs/codemap/` 的项目总图（代码在哪、牵动面、验证入口）与 `mydocs/backlog.md`（哪些明确不做）。
+4. 运行 `git status` 确认工作区；不要执行 `git clean`。
+5. 复述目标、当前阶段与下一步，再等待指令。
