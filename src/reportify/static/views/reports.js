@@ -44,6 +44,10 @@
     diff.tables.forEach(function (item) {
       lines.push("表格 " + item.title + "：行数 " + item.rows_before + "→" + item.rows_after);
     });
+    diff.comparisons.forEach(function (item) {
+      const changed = item.changed.length ? "，变化指标：" + item.changed.join("、") : "";
+      lines.push("对比 " + item.title + "：行数 " + item.rows_before + "→" + item.rows_after + changed);
+    });
     diff.texts.forEach(function (item) {
       lines.push("文本（" + item.section + "）已修改。");
     });

@@ -250,6 +250,7 @@ output:
 | `kpi` | `label`、`value`、`unit`、`definition`、`lineage_refs` | KPI 卡片 |
 | `chart` | `chart_type`（`line` / `bar` / `pie` / `scatter`）、`series`、`definition`、`lineage_refs` | ECharts 图表数据 |
 | `table` | `columns`、`rows`、`lineage_refs` | 数据表格 |
+| `comparison` | `title`、`current_label`、`previous_label`、`rows`（`label`/`current`/`previous`/`unit`）、`definition`、`lineage_refs` | 环比/同比对比表，渲染时计算变化百分比（M26） |
 | `text` | `text` | 说明、结论、口径注解 |
 
 **设计名到实现名的映射**（早期草稿用过更细的名字，实现已收敛）：
@@ -259,7 +260,7 @@ output:
 | `line_chart` / `bar_chart` / `pie_chart` / `scatter_chart` | `chart` + `chart_type` |
 | `conclusion` | `text` |
 | `source_note` | 渲染器统一生成的 lineage 区块，不需要单独 block |
-| `comparison` | 未实现；用 `table` 表达对比结果（§12+ 可增加专用 block） |
+| `comparison` | **已实现（M26）**：专用 `comparison` block，变化由渲染器计算 |
 
 **禁止**：`html`、`script`、`iframe`、自定义 JS、外部资源引用。
 

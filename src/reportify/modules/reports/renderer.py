@@ -128,9 +128,31 @@ def _prepare_sections(sections: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 entry["chart_id"] = chart_id
                 entry["option_json"] = script_json(chart_option(block))
                 entry["chart_type"] = block.get("chart_type", "bar")
+            elif block.get("type") == "comparison":
+                entry["comparison_rows"] = comparison_rows(block)
             blocks.append(entry)
         prepared.append({**section, "blocks": blocks})
     return prepared
+
+
+def comparison_rows(block: dict[str, Any]) -> list[dict[str, Any]]:
+    """Attach the period-over-period change text and direction to each row."""
+    rows: list[dict[str, Any]] = []
+    for row in block.get("rows", []):
+        current = row.get("current")
+        previous = row.get("previous")
+        text = "—"
+        direction = "flat"
+        if (
+            isinstance(current, int | float)
+            and isinstance(previous, int | float)
+            and float(previous) != 0.0
+        ):
+            change = (float(current) - float(previous)) / abs(float(previous)) * 100
+            text = f"{change:+.1f}%"
+            direction = "up" if change > 0 else ("down" if change < 0 else "flat")
+        rows.append({**row, "change_text": text, "change_class": direction})
+    return rows
 
 
 def render_report(

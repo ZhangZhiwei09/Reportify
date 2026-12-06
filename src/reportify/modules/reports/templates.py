@@ -16,7 +16,7 @@ from reportify.core.errors import InvalidArgument, NotFound, ValidationFailed
 from reportify.modules.workspace.loader import WorkspaceLoader, WorkspaceValidationError
 
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-ALLOWED_BLOCKS = frozenset({"kpi", "table", "chart", "text"})
+ALLOWED_BLOCKS = frozenset({"kpi", "table", "chart", "comparison", "text"})
 
 
 def _invalid(reason: str) -> ValidationFailed:

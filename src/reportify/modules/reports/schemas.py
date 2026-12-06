@@ -61,13 +61,32 @@ class ChartBlock(BaseModel):
     lineage_refs: list[UUID] = Field(min_length=1)
 
 
+class ComparisonRow(BaseModel):
+    """One metric compared across two periods (M26)."""
+
+    label: str = Field(min_length=1, max_length=200)
+    current: Number
+    previous: Number
+    unit: str | None = Field(default=None, max_length=32)
+
+
+class ComparisonBlock(BaseModel):
+    type: Literal["comparison"]
+    title: str = Field(min_length=1, max_length=200)
+    current_label: str = Field(default="本期", max_length=40)
+    previous_label: str = Field(default="上期", max_length=40)
+    rows: list[ComparisonRow] = Field(min_length=1)
+    definition: str = Field(min_length=1, max_length=500)
+    lineage_refs: list[UUID] = Field(min_length=1)
+
+
 class TextBlock(BaseModel):
     type: Literal["text"]
     text: str = Field(min_length=1, max_length=4000)
 
 
 ReportBlock = Annotated[
-    KpiBlock | TableBlock | ChartBlock | TextBlock,
+    KpiBlock | TableBlock | ChartBlock | ComparisonBlock | TextBlock,
     Field(discriminator="type"),
 ]
 
@@ -164,6 +183,14 @@ class TableChange(BaseModel):
     rows_after: int
 
 
+class ComparisonChange(BaseModel):
+    section: str
+    title: str
+    rows_before: int
+    rows_after: int
+    changed: list[str] = Field(default_factory=list)
+
+
 class TextChange(BaseModel):
     section: str
     before: str
@@ -185,4 +212,5 @@ class ReportDiff(BaseModel):
     kpis: list[KpiChange] = Field(default_factory=list)
     charts: list[ChartChange] = Field(default_factory=list)
     tables: list[TableChange] = Field(default_factory=list)
+    comparisons: list[ComparisonChange] = Field(default_factory=list)
     texts: list[TextChange] = Field(default_factory=list)
