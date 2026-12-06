@@ -199,7 +199,7 @@ class Settings(BaseSettings):
 | MCP | 本地 Fake MCP Server：发现、调用、超时、错误语义 | FastMCP 测试 Server |
 | 并发 | 双 arq worker 消费同一队列、并发 `sync_builtins` | pytest + 真实 Redis + PostgreSQL |
 | 压测 | 跨进程 worker 消费与吞吐/尾延迟 | `python -m scripts.stress_queue`（M27） |
-| 端到端 | 9 个管理台页面 + 会话/建服/报告表头/记忆增删查的浏览器冒烟 | Playwright + Chromium（M28/M29，`pytest -m e2e`） |
+| 端到端 | 9 个管理台页面 + 会话/建服/报告表头/记忆增删查/定时任务闭环 | Playwright + Chromium（M28–M31，`pytest -m e2e`） |
 
 要求：
 
@@ -330,7 +330,8 @@ M26 增加 `comparison` 报告区块（环比表，渲染时计算变化，diff 
 M27 增加跨进程队列压测脚本（独立 worker 进程、吞吐与 p50/p95、恰好一次校验）；
 M28 增加浏览器 E2E 冒烟（Playwright + Chromium，4 条用例，CI 独立 job）；
 M29 增加管理台「长期记忆」页（新增/检索/删除，E2E 覆盖）；
-M30 增加报告 PDF 导出（headless Chromium 打印、首次渲染后缓存、缺浏览器降级 503）。
+M30 增加报告 PDF 导出（headless Chromium 打印、首次渲染后缓存、缺浏览器降级 503）；
+M31 增加定时任务页的浏览器闭环（建任务 → 立即运行 → 运行数 → 删除）。
 未做：跨主机多 worker 压测。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
