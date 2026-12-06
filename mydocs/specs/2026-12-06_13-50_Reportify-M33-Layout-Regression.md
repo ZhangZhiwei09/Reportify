@@ -147,7 +147,7 @@ assert metrics["scrollWidth"] <= metrics["clientWidth"] + 1
 | e2e 全量 | `pytest -m e2e tests/e2e -q` | `10 passed in 13.77s` |
 | 默认套件 | `pytest -q` | `471 passed, 1 skipped, 10 deselected in 200.74s` |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
-| CI | PR #15 的四个 job | 待填 |
+| CI | run `47615318580`（PR #15） | `lint` / `image` / `test`（`472 passed, 10 deselected`）/ `e2e`（`10 passed in 12.86s`）全部 success |
 
 ## 10. Plan-Execution Diff
 
