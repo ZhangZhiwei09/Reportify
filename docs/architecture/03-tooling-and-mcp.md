@@ -431,7 +431,17 @@ MCP URL 与 OAuth 发现链路的每个 URL 都要校验：
 
 ## 13. Open Questions
 
-1. MVP 是否实现 OAuth，还是先只支持 Bearer？→ **M3 已定：只做 `none` 与 `bearer`**，OAuth 字段保留。
-2. 管理面是否直接使用官方 `mcp` v2 SDK（`discover()` / `list_tools()`）以获取更完整协议状态？→ **M3 结论：不引入第二套栈**，见 §12.1。
-3. MCP 工具 Schema 变化后，是否强制所有 grant 失效？→ **M3 实现：保留 grant，但把 `risk_acknowledged` 重置为 false**，写工具需重新确认。
+1. MVP 是否实现 OAuth，还是先只支持 Bearer？
+   - **结论**（M3 → M15/M17 更新）：M3 当时只做 `none` 与 `bearer`，该结论已被推翻——M15 实现 OAuth 2.1
+     （含设备码），M17 实现 `private_key_jwt`。当前支持 `none` / `bearer` / `oauth` 三种。证据：
+     `src/reportify/modules/mcp/oauth.py`、`tests/integration/test_mcp_oauth_device.py`、
+     `tests/integration/test_mcp_oauth_private_key.py`。
+2. 管理面是否直接使用官方 `mcp` v2 SDK（`discover()` / `list_tools()`）以获取更完整协议状态？
+   - **结论**（M3）：不引入第二套栈，只用 PydanticAI `MCPToolset`，见 §12.1。证据：`modules/mcp/client.py`。
+3. MCP 工具 Schema 变化后，是否强制所有 grant 失效？
+   - **结论**（M3）：保留 grant，但把 `risk_acknowledged` 重置为 false，写工具需重新确认。
+     证据：`modules/mcp/hub.py`。
 4. 是否需要工具级「结果缓存」以减少重复调用？当前只缓存工具清单。
+   - **结论**：只缓存工具清单，未做结果缓存。
+   - **Backlog**：B5 —— 高频重复只读调用出现时再做。
+

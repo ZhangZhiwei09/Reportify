@@ -243,6 +243,17 @@ sequenceDiagram
 ## 12. Open Questions
 
 1. 单用户模式下是否需要 `REPORTIFY_AUTH_TOKEN`？默认只监听 `127.0.0.1` 是否足够？
+   - **结论**（M5/M18）：Token 保持可选；默认绑定 `127.0.0.1` 视为本地可信边界，对外暴露时由部署方设置
+     `REPORTIFY_AUTH_TOKEN`。证据：`src/reportify/core/config.py`（`auth_token`）、`src/reportify/api/deps.py`、
+     `tests/integration/test_auth_and_recovery.py`。
 2. 报告 HTML 默认写入独立 `reports_dir`（`09-engineering.md`）；具体默认路径与备份策略仍需确认。
+   - **结论**：默认路径 `./reports`，与 `workspace_dir` 分离（`core/config.py`）。
+   - **Backlog**：B1 —— 备份与恢复 runbook 仍未落地。
 3. 定时任务配置是否复用 `analysis_task`，还是建立独立 `schedule` 实体（§12+）？
+   - **结论**（M8）：独立 `schedule` 表，不复用 `analysis_task`。证据：`src/reportify/db/models/schedule.py`、
+     迁移 `0007_scheduler.py`。
 4. 是否需要为 DeepSeek 之外的模型保留 Provider 切换点？当前只做配置化，不做抽象层。
+   - **结论**：维持「只配置化，不做抽象层」；`deepseek_base_url` / `deepseek_model` 可换，
+     `modules/runtime/agent_factory.py` 是唯一构造点。
+   - **Backlog**：B8 —— 真正出现第二个供应商时再做切换层。
+

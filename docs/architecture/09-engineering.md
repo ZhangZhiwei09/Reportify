@@ -380,7 +380,14 @@ uv run ruff check .
 ## 14. Open Questions
 
 1. `asyncpg` 与 `psycopg 3` 的最终选择（影响取消与超时语义）。
+   - **结论**（M1）：`asyncpg`；超时与取消由 Connector 层显式控制（`modules/connectors/postgres.py`）。
 2. 测试容器在 Windows 本地开发环境的可用性；是否统一走 Compose。
+   - **结论**：统一走 Compose——本机用 `reportify-postgres-1`（`127.0.0.1:55432`）与 Redis 容器，
+     不依赖 testcontainers。证据：`tests/integration/conftest.py`（`REPORTIFY_TEST_DATABASE_URL`）。
 3. ~~报告渲染器由 §12+ 实现期间，M2 的占位产物如何标记为「非最终」。~~ **已解决（M7）**：占位渲染已下线，
    报告为单文件 HTML、内联 ECharts 5.5.0；下载响应对该文件使用专属 CSP。
+   - **结论**（M7）：已结案。
 4. 是否需要为 `workspace/` 提供 `examples/` 初始化命令。
+   - **结论**：未提供。
+   - **Backlog**：B10。
+
