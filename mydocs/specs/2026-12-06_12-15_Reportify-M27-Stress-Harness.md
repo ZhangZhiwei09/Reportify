@@ -167,7 +167,7 @@ def summarize(durations: Sequence[float], *, wall_seconds: float) -> dict[str, f
 | 正式压测 | `python -m scripts.stress_queue --workers 3 --runs 24 --delay 0.2` | `wall=1.821s throughput=13.179 runs/s`，`p50=0.733s p95=0.853s max=0.853s`，`workers_started=3`，三个 worker 各 8 条，`24/24 succeeded`，`exactly_once=ok` |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `463 passed, 1 skipped in 235.19s` |
-| CI | PR #9 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47606476440`（PR #9） | `lint` / `image` success；`test` `464 passed, 2 warnings in 113.48s` |
 
 ## 10. Plan-Execution Diff
 
