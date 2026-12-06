@@ -23,6 +23,8 @@ from urllib.parse import urlencode, urlsplit
 from uuid import UUID, uuid4
 
 import httpx2
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -41,7 +43,12 @@ STATE_MAX_AGE_SECONDS = 600
 REFRESH_SKEW_SECONDS = 60
 TOKEN_SECRET_NAME = "mcp-oauth:{slug}"
 CLIENT_SECRET_NAME = "mcp-oauth-client:{slug}"
+CLIENT_KEY_NAME = "mcp-oauth-key:{slug}"
 OAUTH_STATE_COOKIE = "reportify_oauth_state"
+
+# Client authentication (RFC 7523, M24).
+CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+ASSERTION_TTL_SECONDS = 300
 
 # Device grant (M23, RFC 8628).
 DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
@@ -89,6 +96,8 @@ class DeviceSession:
     client_id: str
     token_endpoint: str
     client_secret: str | None
+    auth_method: str = ""
+    private_key: str | None = None
     status: str = "pending"
     error: str | None = None
     task: asyncio.Task[None] | None = field(default=None)
@@ -115,6 +124,42 @@ def new_verifier() -> str:
 def challenge(verifier: str) -> str:
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
+# --------------------------------------------------------------- assertions
+
+
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def client_assertion(private_key_pem: str, *, client_id: str, audience: str) -> str:
+    """Sign an RFC 7523 ``private_key_jwt`` assertion with RS256 (M24)."""
+    header = {"alg": "RS256", "typ": "JWT"}
+    now = int(time.time())
+    claims = {
+        "iss": client_id,
+        "sub": client_id,
+        "aud": audience,
+        "iat": now,
+        "exp": now + ASSERTION_TTL_SECONDS,
+        "jti": uuid4().hex,
+    }
+    signing_input = ".".join(
+        _b64url(json.dumps(part, separators=(",", ":")).encode("utf-8"))
+        for part in (header, claims)
+    )
+    try:
+        key = serialization.load_pem_private_key(
+            private_key_pem.encode("utf-8"),
+            password=None,
+        )
+    except Exception as exc:
+        raise OAuthError("oauth private key is not a valid PEM key") from exc
+    if not isinstance(key, rsa.RSAPrivateKey):
+        raise OAuthError("only RSA private keys are supported for client assertions")
+    signature = key.sign(signing_input.encode("ascii"), padding.PKCS1v15(), hashes.SHA256())
+    return f"{signing_input}.{_b64url(signature)}"
 
 
 # -------------------------------------------------------------------- state
@@ -374,6 +419,8 @@ class MCPOAuthService:
             client_secret = (
                 await self._client_secret(session, stored) if stored is not None else None
             )
+            private_key = await self._private_key(session, stored) if stored is not None else None
+            auth_method = self._auth_method(stored) if stored is not None else ""
 
         form = {"client_id": client_id}
         if discovery.scopes_supported:
@@ -417,6 +464,8 @@ class MCPOAuthService:
             client_id=client_id,
             token_endpoint=discovery.token_endpoint,
             client_secret=client_secret,
+            auth_method=auth_method,
+            private_key=private_key,
         )
         self._purge_devices()
         self._devices[device_session.device_id] = device_session
@@ -456,14 +505,21 @@ class MCPOAuthService:
             if server is None:
                 raise NotFound(f"mcp server not found: {server_id}")
             metadata = dict(server.oauth_metadata or {})
-            client_secret = await self._client_secret(session, server)
+            token_endpoint = str(metadata.get("token_endpoint") or "")
+            client_id = str(payload.get("c") or metadata.get("client_id") or "")
+            auth = await self._client_auth(
+                session,
+                server,
+                client_id=client_id,
+                audience=token_endpoint,
+            )
             bundle = await self._exchange(
                 code=code,
                 verifier=str(payload.get("v") or ""),
-                client_id=str(payload.get("c") or metadata.get("client_id") or ""),
-                client_secret=client_secret,
+                client_id=client_id,
+                auth=auth,
                 redirect_uri=str(metadata.get("redirect_uri") or ""),
-                token_endpoint=str(metadata.get("token_endpoint") or ""),
+                token_endpoint=token_endpoint,
             )
             await self._store_tokens(session, server, bundle)
             server.auth_type = "oauth"
@@ -498,7 +554,12 @@ class MCPOAuthService:
 
             refreshed = await self._refresh(
                 bundle,
-                client_secret=await self._client_secret(session, server),
+                auth=await self._client_auth(
+                    session,
+                    server,
+                    client_id=str(bundle.get("client_id") or ""),
+                    audience=str(bundle.get("token_endpoint") or ""),
+                ),
             )
             bundle.update(refreshed)
             await self._store_tokens(session, server, bundle)
@@ -601,13 +662,74 @@ class MCPOAuthService:
             )
             return None
 
+    async def _private_key(self, session: AsyncSession, server: MCPServer) -> str | None:
+        """Pre-registered client private key (PEM), stored encrypted by slug."""
+        name = CLIENT_KEY_NAME.format(slug=server.slug)
+        secret = await session.scalar(select(Secret).where(Secret.name == name))
+        if secret is None:
+            return None
+        try:
+            return self._secret_service.decrypt(
+                secret.ciphertext,
+                secret.nonce,
+                secret.key_version,
+            )
+        except Exception:  # noqa: BLE001 - a corrupt key means re-save the client
+            logger.warning(
+                "stored oauth private key is unreadable",
+                extra={"mcp_slug": server.slug},
+            )
+            return None
+
+    @staticmethod
+    def _auth_method(server: MCPServer) -> str:
+        metadata = server.oauth_metadata or {}
+        return str(metadata.get("token_endpoint_auth_method") or "")
+
+    @staticmethod
+    def _auth_fields(
+        *,
+        method: str,
+        client_id: str,
+        audience: str,
+        private_key: str | None,
+        client_secret: str | None,
+    ) -> dict[str, str]:
+        """Token-endpoint client authentication for one request (M24)."""
+        if method == "private_key_jwt" and private_key:
+            return {
+                "client_assertion_type": CLIENT_ASSERTION_TYPE,
+                "client_assertion": client_assertion(
+                    private_key,
+                    client_id=client_id,
+                    audience=audience,
+                ),
+            }
+        return {"client_secret": client_secret} if client_secret else {}
+
+    async def _client_auth(
+        self,
+        session: AsyncSession,
+        server: MCPServer,
+        *,
+        client_id: str,
+        audience: str,
+    ) -> dict[str, str]:
+        return self._auth_fields(
+            method=self._auth_method(server),
+            client_id=client_id,
+            audience=audience,
+            private_key=await self._private_key(session, server),
+            client_secret=await self._client_secret(session, server),
+        )
+
     async def _exchange(
         self,
         *,
         code: str,
         verifier: str,
         client_id: str,
-        client_secret: str | None,
+        auth: dict[str, str],
         redirect_uri: str,
         token_endpoint: str,
     ) -> dict[str, Any]:
@@ -619,9 +741,8 @@ class MCPOAuthService:
             "redirect_uri": redirect_uri,
             "client_id": client_id,
             "code_verifier": verifier,
+            **auth,
         }
-        if client_secret:
-            form["client_secret"] = client_secret
         payload = await self._post_token(token_endpoint, form)
         return self._bundle(payload, client_id=client_id, token_endpoint=token_endpoint)
 
@@ -629,7 +750,7 @@ class MCPOAuthService:
         self,
         bundle: dict[str, Any],
         *,
-        client_secret: str | None,
+        auth: dict[str, str],
     ) -> dict[str, Any]:
         refresh_token = str(bundle.get("refresh_token") or "")
         if not refresh_token:
@@ -638,9 +759,8 @@ class MCPOAuthService:
             "grant_type": "refresh_token",
             "refresh_token": refresh_token,
             "client_id": str(bundle.get("client_id") or ""),
+            **auth,
         }
-        if client_secret:
-            form["client_secret"] = client_secret
         payload = await self._post_token(
             str(bundle.get("token_endpoint") or ""),
             form,
@@ -711,9 +831,14 @@ class MCPOAuthService:
                     "grant_type": DEVICE_GRANT_TYPE,
                     "device_code": device_session.device_code,
                     "client_id": device_session.client_id,
+                    **self._auth_fields(
+                        method=device_session.auth_method,
+                        client_id=device_session.client_id,
+                        audience=device_session.token_endpoint,
+                        private_key=device_session.private_key,
+                        client_secret=device_session.client_secret,
+                    ),
                 }
-                if device_session.client_secret:
-                    form["client_secret"] = device_session.client_secret
                 status_code, payload = await self._post_json(
                     device_session.token_endpoint,
                     form,

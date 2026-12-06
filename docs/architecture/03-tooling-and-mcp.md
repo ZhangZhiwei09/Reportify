@@ -205,6 +205,7 @@ sequenceDiagram
 | Bearer Token | 支持 | 存入 `secret` |
 | OAuth 2.1 | **已实现（M15）** | 受保护资源发现 + 动态注册 + 授权码 PKCE；token 存 `secret`，自动刷新 |
 | 设备码（RFC 8628） | **已实现（M23）** | 无浏览器回跳场景；`device_code` 只留在服务端，后台轮询 token |
+| 私有 client 密钥（`private_key_jwt`） | **已实现（M24）** | 预注册 client 用 RS256 断言认证；私钥加密存 `secret` |
 | 客户端凭据 | 不做 | 本地单用户场景不需要 |
 
 ---
@@ -352,6 +353,11 @@ sequenceDiagram
 > `interval` 轮询 token 端点（`authorization_pending` 继续、`slow_down` 间隔 +5s、`expired_token`/`access_denied` 终止）。
 > `GET .../oauth/device/{device_id}` 返回 `pending`/`authorized`/`expired`/`error`，不返回 `device_code`。
 > 会话不落库：进程重启后状态接口返回 404，操作者重新发起即可。
+>
+> M24 补充：预注册 client 可选 `oauth_private_key`（PEM RSA 私钥）代替 `oauth_client_secret`，二者互斥且必须
+> 与 `oauth_client_id` 同时提供。取 token 时按 `token_endpoint_auth_method=private_key_jwt` 构造 RS256 断言
+> （`iss`/`sub`=client_id、`aud`=token endpoint、`jti` 随机、`exp` 300s），授权码交换、refresh 与设备码轮询
+> 每次重新签名。私钥加密存 `secret`（name `mcp-oauth-key:<slug>`），API 只回 `has_secret`。
 > 配置了 client_id 时**跳过动态注册**；授权码与刷新请求以表单 `client_secret` 发送（client_secret_post）。
 
 ### 11.2 SSRF
