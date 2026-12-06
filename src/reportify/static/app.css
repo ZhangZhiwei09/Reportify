@@ -77,6 +77,28 @@ body {
 .grid.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 1000px) { .grid.two { grid-template-columns: 1fr; } }
 
+/* M41: phones get a horizontal nav bar instead of a 220px sidebar, and every card
+   becomes its own scroll container so a wide table cannot widen the page. */
+@media (max-width: 720px) {
+  .shell { flex-direction: column; }
+  .sidebar {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    overflow-x: auto;
+  }
+  .brand { padding: 0 8px 0 0; font-size: 15px; white-space: nowrap; }
+  .nav { flex-direction: row; gap: 4px; }
+  .nav-item { padding: 6px 8px; font-size: 13px; white-space: nowrap; }
+  .sidebar-foot { display: none; }
+  .topbar { padding: 12px 14px; }
+  .topbar h1 { font-size: 16px; }
+  .page { padding: 12px 14px 32px; }
+  .card { overflow-x: auto; }
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
