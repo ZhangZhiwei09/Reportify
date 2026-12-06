@@ -171,7 +171,7 @@ pytest 的 major 升级；B13/B15 从台账删除。
 | 全量套件 | `uv run pytest -q` | `563 passed, 1 skipped, 12 deselected in 211.19s` |
 | 配置契约 | `uv run pytest tests/unit/test_dependabot.py tests/unit/test_architecture_docs.py -q` | 10 passed（ignore 规则未破坏既有断言） |
 | dependabot | 关闭 #17 / #18 | 两个 PR 均为 `closed` |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #25 | 四个 job 全 success；`test`：`564 passed, 12 deselected in 165.90s`；`e2e`：`12 passed in 12.31s` |
 
 ## 10. Plan-Execution Diff
 
@@ -197,7 +197,7 @@ pytest 的 major 升级；B13/B15 从台账删除。
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #25 → `0fd94f8`（squash）。四个 job 全 success。
 - 台账：B13/B15 关闭。**剩余 4 项，全部由环境或外部触发条件阻塞**：
   B5（MCP 结果缓存，需自建代理层）、B8（多 Provider，等第二个供应商）、
   B12（跨主机压测，需多机）、B14（真实 MCP server 联调，需真实服务器）。

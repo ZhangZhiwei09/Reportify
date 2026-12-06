@@ -175,7 +175,7 @@
 | 工作区样例 | `uv run pytest tests/unit/test_init_workspace.py -q` | 5 passed（loader 解析无 warning、dry-run 不落盘、默认不覆盖） |
 | 报告过滤 + 审计 CSV + 事件版本 | `uv run pytest tests/integration/test_reports_api.py tests/integration/test_conversation_api.py tests/integration/test_mcp_api.py -q` | 25 passed |
 | 全量套件 | `uv run pytest -q` | `550 passed, 1 skipped, 10 deselected in 215.99s`（+5） |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #23（run `47635128733`） | 四个 job 全 success；`test`：`551 passed, 10 deselected in 161.24s`；`e2e` / `lint` / `image` success |
 
 ## 10. Plan-Execution Diff
 
@@ -201,5 +201,5 @@
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #23 → `f02406d`（squash）。四个 job 全 success（run `47635128733`）。
 - 台账：B6/B7/B10/B11 关闭；剩余 B3（存储）、B5（MCP 结果缓存）、B8（多 Provider）、B9（模板迁移）。

@@ -174,7 +174,7 @@ SUPPORTED_TEMPLATE_SCHEMA_VERSIONS = frozenset({1})
 | 模板版本单元 | `uv run pytest tests/unit/test_template_versions.py -q` | 4 passed |
 | 集成（真实 PG） | `uv run pytest tests/integration/test_run_lifecycle.py tests/integration/test_approvals.py tests/integration/test_context_compression.py -q` | 14 passed（历史写入/审批恢复/上下文注入三条读路径） |
 | 全量套件 | `uv run pytest -q` | `563 passed, 1 skipped, 10 deselected in 211.81s`（+13） |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #24（run `47637104055`） | 四个 job 全 success；`test`：`564 passed, 10 deselected in 169.44s`；`e2e` / `lint` / `image` success |
 
 ## 10. Plan-Execution Diff
 
@@ -199,6 +199,6 @@ SUPPORTED_TEMPLATE_SCHEMA_VERSIONS = frozenset({1})
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #24 → `be969c6`（squash）。四个 job 全 success（run `47637104055`）。
 - 台账：B3/B9 关闭；剩余 B5（MCP 缓存，需自建代理层）、B8（多 Provider，等第二个供应商）、
   B12（跨主机压测，需多机）、B13（移动端）、B14（真实 MCP server 联调）、B15（功能级 CodeMap）。
