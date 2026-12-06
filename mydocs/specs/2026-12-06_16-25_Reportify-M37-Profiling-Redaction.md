@@ -201,7 +201,8 @@ profiling_sample_mode: Literal["mask_sensitive", "none", "raw"] = "mask_sensitiv
 | 配置契约 | `uv run pytest tests/unit/test_env_example.py -q` | 3 passed（新增配置项已同步） |
 | 集成（真实 PG） | `uv run pytest tests/integration/test_profiling.py -q` | 3 passed（`none` 全脱敏、默认档不误伤、原有用例仍过） |
 | 全量套件 | `uv run pytest -q` | `527 passed, 1 skipped, 10 deselected in 225.51s`（+27） |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #21（run `47625417253`，head `bddd1fb`） | 四个 job 全 success；`test`：`528 passed, 10 deselected in 168.43s`，覆盖率 `TOTAL 7573 951 87%`，门禁 `TOTAL 1078 96 91%`；`e2e`：`10 passed in 12.07s`；`lint` / `image` success |
+| 合并 | PR #21 → squash | `9550e1b feat(m37): redact personal values from column profiles (#21)` |
 
 ## 10. Plan-Execution Diff
 
@@ -228,6 +229,8 @@ profiling_sample_mode: Literal["mask_sensitive", "none", "raw"] = "mask_sensitiv
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #21 → `9550e1b`（squash）。四个 job 全 success（run `47625417253`）。
+- Phase 保持 `Review`，等待用户验收。
 - 台账更新：B4 关闭。**剩余 13 项，已无安全项**；下一步候选为 B1（备份 runbook）与 B3（存储增长治理）。
 - 已知遗留：M37 之前写入的 `column_metadata.stats` 可能仍含原值，文档与 codemap 都写明「用 `none` 档重跑覆盖」。
+- 覆盖率变化：整体 `7573 / 951 / 87%`（新增 ~72 行代码，miss 仅 +5），门禁 `1078 / 96 / 91%`。
