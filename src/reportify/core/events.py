@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 CHANNEL_PREFIX = "reportify:run:"
 
 
-
 EventType = Literal[
     "run_started",
     "plan",
