@@ -163,8 +163,8 @@ Docker 层缓存方案经实测否决（冷启动 280s vs 基线 89s），结论
 | 默认套件 | `pytest -q` | `471 passed, 1 skipped, 7 deselected` |
 | 基线时长（main `4d61651`） | Actions API | lint 17s / image 89s / test 154s / e2e 81s |
 | buildx 冷启动（PR #14 首个 run） | Actions API | lint 9s / image **280s** / test 120s / e2e 101s |
-| e2e 缓存命中（PR #14 第二个 run） | Actions API | 待填 |
-| 回退后（PR #14 第三个 run） | Actions API | 待填 |
+| e2e 缓存命中（PR #14 run `47614055523`） | Actions API + 日志 | lint 14s / image 97s / test 121s / **e2e 61s**；日志 `Cache restored from key: playwright-…` |
+| 结论 | 对比 | e2e 81s → 61s（-25%）；image 保持 compose 构建，未回退性能 |
 
 ## 10. Plan-Execution Diff
 
