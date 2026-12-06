@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 
+from reportify.core.history import decode as decode_history
 from tests.support import (
     event_names,
     make_send_message,
@@ -83,7 +84,9 @@ def test_history_blob_is_persisted_and_reused(client_factory, database_url) -> N
     )
     blob = rows[0]["history_blob"]
     assert blob, "history_blob must be stored for the next run"
-    assert isinstance(blob, list) and len(blob) >= 2
+    # M40: the blob is now gzip+base64; the read path decodes it, tests must too.
+    assert isinstance(blob, str) and blob.startswith("gzip:")
+    assert len(decode_history(blob)) >= 2
 
 
 def test_sse_replay_respects_last_event_id(client_factory) -> None:

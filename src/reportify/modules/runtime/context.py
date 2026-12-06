@@ -22,6 +22,7 @@ from pydantic_ai.messages import (
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from reportify.core.history import decode as decode_history
 from reportify.db.models import AnalysisTask, DataSource
 from reportify.db.repositories import conversations as conversations_repo
 from reportify.db.repositories import tasks as tasks_repo
@@ -348,7 +349,9 @@ class ContextAssembler:
             previous = await tasks_repo.latest_succeeded_run(session, task.id)
             if previous is not None and previous.history_blob:
                 try:
-                    messages = ModelMessagesTypeAdapter.validate_python(previous.history_blob)
+                    messages = ModelMessagesTypeAdapter.validate_python(
+                        decode_history(previous.history_blob)
+                    )
                     return self._sanitize(messages), False
                 except Exception:  # noqa: BLE001 - any corrupt blob falls back
                     logger.warning(

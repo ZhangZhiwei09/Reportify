@@ -18,6 +18,8 @@ import yaml
 from reportify.modules.workspace.schemas import SkillMeta, TemplateMeta, WorkspaceSnapshot
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+# M40: bump this set when a template structure change gets a real migration path.
+SUPPORTED_TEMPLATE_SCHEMA_VERSIONS = frozenset({1})
 _FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*\r?\n", re.DOTALL)
 
 
@@ -242,6 +244,13 @@ class WorkspaceLoader:
             schema_version = int(data.get("schema_version", 1))
         except (TypeError, ValueError) as exc:
             raise WorkspaceValidationError("schema_version must be an integer") from exc
+        if schema_version not in SUPPORTED_TEMPLATE_SCHEMA_VERSIONS:
+            # M40: a template written for a newer platform must fail loudly instead of
+            # being parsed as if it were v1 and silently losing fields.
+            supported = ", ".join(str(item) for item in sorted(SUPPORTED_TEMPLATE_SCHEMA_VERSIONS))
+            raise WorkspaceValidationError(
+                f"unsupported template schema_version: {schema_version} (supported: {supported})"
+            )
 
         return TemplateMeta(
             name=name,

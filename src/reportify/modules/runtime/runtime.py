@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from reportify.core.config import Settings
 from reportify.core.errors import Conflict, ConversationBusy, ModelNotConfigured, NotFound
 from reportify.core.events import EventPublisher
+from reportify.core.history import decode as decode_history
 from reportify.core.telemetry import run_span
 from reportify.db.models import Message
 from reportify.db.repositories import conversations as conversations_repo
@@ -207,7 +208,7 @@ class AgentRuntime:
         if any(item.get("decision") == "pending" for item in approvals):
             raise Conflict("run still has pending approvals")
         try:
-            history = ModelMessagesTypeAdapter.validate_python(list(run.history_blob or []))
+            history = ModelMessagesTypeAdapter.validate_python(decode_history(run.history_blob))
         except Exception as exc:  # noqa: BLE001 - corrupt history is a conflict
             raise Conflict("stored message history is unreadable; start a new run") from exc
         resume = ResumeState(message_history=history, approvals=approvals)
@@ -852,7 +853,7 @@ class AgentRuntime:
                 raise NotFound(f"run not found: {run_id}")
             if run.status != "waiting_approval":
                 raise Conflict(f"run is not waiting for approval: {run.status}")
-            stored = list(run.history_blob or [])
+            stored = decode_history(run.history_blob)
             try:
                 history = ModelMessagesTypeAdapter.validate_python(stored)
             except Exception as exc:  # noqa: BLE001 - corrupt history is a conflict

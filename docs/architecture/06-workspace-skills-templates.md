@@ -326,9 +326,10 @@ Renderer（Jinja2，自动转义）
    - **结论**：两者都不用——复用通用只读文件接口读 `references/` 下的任意文件。
      证据：`api/routes/workspace.py`（`GET /workspace/files/{path}`）、`loader.walk_files` / `read_file`。
 3. 模板是否需要版本迁移机制（`schema_version` 升级）？
-   - **结论**：`schema_version` 已读入并随 `TemplateMeta` 暴露（默认 1），但**没有**迁移逻辑；
-     不兼容结构只能人工改模板。
-   - **Backlog**：B9。
+   - **结论**（M40）：只校验、不迁移——`SUPPORTED_TEMPLATE_SCHEMA_VERSIONS = {1}`，
+     不支持的版本被跳过并给出明确 warning，不再被当成 v1 静默加载；
+     迁移器要等真的出现 v2 结构再写（否则等于凭空发明语义）。证据：`modules/workspace/loader.py`、
+     `tests/unit/test_template_versions.py`。
 4. 是否允许用户在 UI 中编辑文件，还是只读展示、要求用外部编辑器？
    - **结论**：只读展示，用外部编辑器；控制台不提供写入接口。
      证据：`api/routes/workspace.py`（只读路由）。
