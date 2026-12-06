@@ -186,6 +186,7 @@
 | GET | `/reports/{id}/diff` | 与上一版（或 `?against=<id>`）的结构化差异 |
 | POST | `/reports/{id}/rollback` | 把指定版本重新发布为当前版本（M25，`{"version": N}`） |
 | GET | `/reports/{id}/download` | 下载 HTML（路径校验） |
+| GET | `/reports/{id}/pdf` | 导出 PDF（Chromium 打印，首次渲染后缓存；缺浏览器时 503，M30） |
 | GET | `/health` | 存活 |
 | GET | `/ready` | 依赖就绪（PG；启用队列时含 Redis），响应含 `database` / `redis` 分项 |
 | GET | `/config` | 非敏感能力与版本 |
@@ -257,7 +258,7 @@ data: {"tool_call_id":"...","status":"succeeded","duration_ms":820,"summary":"..
 | 视图 | 关键内容 | 数据来源 |
 | --- | --- | --- |
 | 分析工作台 | 会话流、Agent 执行过程、产物卡片、输入框 | conversations / messages / runs SSE |
-| 报告库 | 报告列表、版本、类型、数据源、样本量、状态、查看/下载、版本链与对比、回滚到历史版本 | reports + `/reports/{id}/revisions`、`/diff`、`/rollback` |
+| 报告库 | 报告列表、版本、类型、数据源、样本量、状态、查看/下载、PDF 导出、版本链与对比、回滚到历史版本 | reports + `/reports/{id}/revisions`、`/diff`、`/rollback`、`/pdf` |
 | 定时任务 | Cron、时区、启停、上次/下次执行、运行数；新建表单 | schedules API；「立即运行」调 `/schedules/{id}/run` |
 | 数据源 | 连接卡片、只读模式、Schema、表、同步 | data-sources |
 | 字段元数据 | 类型徽章、展示名、单位、标签、描述 | columns |

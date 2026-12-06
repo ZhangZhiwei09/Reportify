@@ -17,6 +17,7 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http>=1.20,<2",
     "opentelemetry-sdk>=1.20,<2",
     "pandas>=3.1.1",
+    "playwright>=1.65.3",
     "pydantic>=2.7,<3",
     "pydantic-ai-slim[openai,mcp]>=2.71,<3",
     "pydantic-settings>=2.3,<3",

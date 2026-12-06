@@ -42,6 +42,12 @@ def test_build_installs_without_dev_extras() -> None:
     assert "--no-install-project" in DOCKERFILE
 
 
+def test_runtime_installs_chromium_for_pdf_export() -> None:
+    runtime_section = DOCKERFILE.split(" AS runtime", 1)[1]
+    assert "PLAYWRIGHT_BROWSERS_PATH" in runtime_section
+    assert "playwright install --with-deps chromium" in runtime_section
+
+
 def test_image_does_not_bake_in_secrets_or_env() -> None:
     assert "COPY . " not in DOCKERFILE
     assert ".env" not in DOCKERFILE

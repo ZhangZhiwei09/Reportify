@@ -257,6 +257,8 @@ volumes:
   `docker compose build` 只构建一次。
 - 空白环境变量视为未配置：`REPORTIFY_DEEPSEEK_API_KEY` 为空时 api 仍可启动，`/ready` 正常，
   运行请求返回 `model_not_configured`。
+- PDF 导出（M30）需要 Chromium：运行镜像安装浏览器到 `/app/.playwright`（appuser 可读），
+  镜像体积增加约 450MB；缺失时端点返回 503，不影响 HTML 下载。
 - `uv sync --frozen --no-dev`；依赖可复现。
 - 健康检查：`/health`、`/ready`；Compose 依赖 `condition: service_healthy`。
 - 默认只映射 `127.0.0.1:8000`；对外暴露需显式修改。
@@ -327,7 +329,8 @@ M21 把工具注册表 upsert 改为 `ON CONFLICT` 原子写，并用两个真�
 M26 增加 `comparison` 报告区块（环比表，渲染时计算变化，diff 列出变化指标）；
 M27 增加跨进程队列压测脚本（独立 worker 进程、吞吐与 p50/p95、恰好一次校验）；
 M28 增加浏览器 E2E 冒烟（Playwright + Chromium，4 条用例，CI 独立 job）；
-M29 增加管理台「长期记忆」页（新增/检索/删除，E2E 覆盖）。
+M29 增加管理台「长期记忆」页（新增/检索/删除，E2E 覆盖）；
+M30 增加报告 PDF 导出（headless Chromium 打印、首次渲染后缓存、缺浏览器降级 503）。
 未做：跨主机多 worker 压测。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
