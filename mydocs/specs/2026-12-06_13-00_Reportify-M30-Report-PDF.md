@@ -178,7 +178,7 @@ def render_pdf(html: str) -> bytes:
 | 真实渲染 | `pytest -m e2e tests/e2e -q` | `6 passed`，PDF 以 `%PDF` 开头、>5KB |
 | 默认套件 | `pytest -q` | `470 passed, 1 skipped, 6 deselected` |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
-| CI | PR #12 的 `lint` / `test` / `image` / `e2e` | 待填 |
+| CI | run `47610698949`（PR #12） | `lint` / `test`（`471 passed, 6 deselected`）/ `e2e`（`6 passed`）/ `image`（镜像含 Chromium，`/ready` 第 3 次通过）全部 success |
 
 ## 10. Plan-Execution Diff
 
