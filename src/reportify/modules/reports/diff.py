@@ -11,6 +11,7 @@ from typing import Any
 
 from reportify.modules.reports.schemas import (
     ChartChange,
+    ComparisonChange,
     KpiChange,
     ReportDiff,
     TableChange,
@@ -55,6 +56,7 @@ def diff_schemas(
         or diff.kpis
         or diff.charts
         or diff.tables
+        or diff.comparisons
         or diff.texts
     )
     return diff
@@ -79,6 +81,8 @@ def _diff_section(
             _diff_chart(section_id, name, before, after, diff)
         elif kind == "table":
             _diff_table(section_id, name, before, after, diff)
+        elif kind == "comparison":
+            _diff_comparison(section_id, name, before, after, diff)
         else:
             _diff_text(section_id, name, before, after, diff)
 
@@ -158,6 +162,48 @@ def _diff_table(
             rows_after=after_rows,
         )
     )
+
+
+def _diff_comparison(
+    section_id: str,
+    title: str,
+    before: dict[str, Any] | None,
+    after: dict[str, Any] | None,
+    diff: ReportDiff,
+) -> None:
+    before_rows = _comparison_index(before)
+    after_rows = _comparison_index(after)
+    changed = sorted(
+        label
+        for label in set(before_rows) | set(after_rows)
+        if before_rows.get(label) != after_rows.get(label)
+    )
+    rows_before = len(before.get("rows", [])) if before else 0
+    rows_after = len(after.get("rows", [])) if after else 0
+    if rows_before == rows_after and not changed:
+        return
+    diff.comparisons.append(
+        ComparisonChange(
+            section=section_id,
+            title=title,
+            rows_before=rows_before,
+            rows_after=rows_after,
+            changed=changed,
+        )
+    )
+
+
+def _comparison_index(block: dict[str, Any] | None) -> dict[str, tuple[Any, Any, Any]]:
+    if not block:
+        return {}
+    return {
+        str(row.get("label", "")): (
+            row.get("current"),
+            row.get("previous"),
+            row.get("unit"),
+        )
+        for row in block.get("rows", [])
+    }
 
 
 def _diff_text(

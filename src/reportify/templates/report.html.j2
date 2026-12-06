@@ -28,6 +28,10 @@
   .lineage { font-size: 12px; color: #495057; }
   .lineage code { background: #f1f3f5; padding: 1px 5px; border-radius: 4px; word-break: break-all; }
   .text-block { white-space: pre-wrap; }
+  .delta { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .delta.up { color: #1a7f37; }
+  .delta.down { color: #cf222e; }
+  .delta.flat { color: #57606a; }
   footer { margin-top: 36px; color: #6b7280; font-size: 12px; }
 </style>
 </head>
@@ -84,6 +88,26 @@
             </tbody>
           </table>
         </details>
+      </div>
+      {% elif block.type == "comparison" %}
+      <div class="card">
+        <h3>{{ block.title }}</h3>
+        <table>
+          <thead>
+            <tr><th>指标</th><th>{{ block.previous_label }}</th><th>{{ block.current_label }}</th><th>变化</th></tr>
+          </thead>
+          <tbody>
+          {% for row in block.comparison_rows %}
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ row.previous }}{% if row.unit %} <small>{{ row.unit }}</small>{% endif %}</td>
+              <td>{{ row.current }}{% if row.unit %} <small>{{ row.unit }}</small>{% endif %}</td>
+              <td class="delta {{ row.change_class }}">{{ row.change_text }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="meta">口径：{{ block.definition }}</p>
       </div>
       {% elif block.type == "table" %}
       <div class="card">
