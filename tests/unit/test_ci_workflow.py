@@ -126,6 +126,16 @@ def test_e2e_job_installs_a_browser_and_runs_marked_tests() -> None:
     assert env["REPORTIFY_TEST_REDIS_URL"].startswith("redis://127.0.0.1:6379/")
 
 
+def test_e2e_job_caches_the_browser_download() -> None:
+    cache = next(
+        step for step in _job_steps("e2e") if str(step.get("uses", "")).startswith("actions/cache")
+    )
+    options = cache["with"]
+    assert options["path"] == "~/.cache/ms-playwright"
+    assert "hashFiles('uv.lock')" in options["key"]
+    assert options["restore-keys"] == "playwright-"
+
+
 def test_pull_request_template_requests_spec_and_evidence() -> None:
     template = (ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     for section in ("## 变更", "## Spec", "## 验证", "## 风险与回滚"):

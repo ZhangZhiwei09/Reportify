@@ -151,6 +151,12 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --frozen
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('uv.lock') }}
+          restore-keys: playwright-
       - name: Install Chromium
         run: uv run --no-sync playwright install --with-deps chromium
       - name: Browser smoke tests
