@@ -17,6 +17,7 @@ PAGES = [
     "/mcp",
     "/skills",
     "/templates",
+    "/memory",
 ]
 
 
@@ -53,6 +54,25 @@ def test_mcp_server_form_creates_a_server(console) -> None:
     page.click("#server-form button[type=submit]")
 
     expect(page.locator("#server-list")).to_contain_text("E2E Server", timeout=15_000)
+    assert console.errors == []
+
+
+def test_memory_page_creates_searches_and_deletes(console) -> None:
+    page = console.page
+    page.goto("/memory")
+
+    page.fill("#memory-form textarea[name=content]", "毛利率按（收入-成本）/收入 计算")
+    page.select_option("#memory-form select[name=kind]", "definition")
+    page.click("#memory-form button[type=submit]")
+    expect(page.locator("#memory-list")).to_contain_text("毛利率按", timeout=15_000)
+
+    page.fill("#memory-search-form input[name=q]", "毛利率")
+    page.click("#memory-search-form button[type=submit]")
+    expect(page.locator("#memory-search-results")).to_contain_text("毛利率按", timeout=15_000)
+
+    page.locator("#memory-list li button").first.click()
+    expect(page.locator("#memory-list")).not_to_contain_text("毛利率按", timeout=15_000)
+
     assert console.errors == []
 
 

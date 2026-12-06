@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block content %}
+<section class="grid two">
+  <div class="card">
+    <div class="card-head"><h2>新增记忆</h2></div>
+    <form id="memory-form" class="form">
+      <label>内容<textarea name="content" rows="4" maxlength="1000" required
+        placeholder="例如：毛利率按（收入 - 成本）/ 收入 计算"></textarea></label>
+      <label>类型
+        <select name="kind">
+          <option value="fact">事实</option>
+          <option value="preference">偏好</option>
+          <option value="definition">口径定义</option>
+        </select>
+      </label>
+      <button class="btn primary" type="submit">保存</button>
+    </form>
+    <p class="notice">记忆会在后续运行时按词面召回注入上下文；这条路径只写全局记忆。</p>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>检索</h2></div>
+    <form id="memory-search-form" class="form">
+      <label>关键词<input name="q" required maxlength="500" placeholder="毛利率"></label>
+      <button class="btn" type="submit">搜索</button>
+    </form>
+    <ul id="memory-search-results" class="list"></ul>
+  </div>
+</section>
+<section class="card">
+  <div class="card-head"><h2>记忆列表</h2><button id="refresh" class="btn">刷新</button></div>
+  <ul id="memory-list" class="list"></ul>
+</section>
+{% endblock %}

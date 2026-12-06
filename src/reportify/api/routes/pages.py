@@ -22,6 +22,7 @@ PAGES: dict[str, str] = {
     "mcp": "MCP Servers",
     "skills": "Skills",
     "templates": "Report Templates",
+    "memory": "长期记忆",
 }
 
 
@@ -80,3 +81,8 @@ async def skills_page(request: Request) -> HTMLResponse:
 @router.get("/templates", response_class=HTMLResponse)
 async def templates_page(request: Request) -> HTMLResponse:
     return _render(request, "templates")
+
+
+@router.get("/memory", response_class=HTMLResponse)
+async def memory_page(request: Request) -> HTMLResponse:
+    return _render(request, "memory")

@@ -7,7 +7,7 @@
 
 ## 项目
 
-Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M28 已实现（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块）、调度、记忆、清理/通知、worker 队列、上下文压缩、CI、镜像冒烟、多 worker 并发与压测、浏览器 E2E、格式化基线）。测试基线 464 passed + 1 skipped（Windows 本机）；CI（Ubuntu）465 passed；浏览器 E2E 4 passed。
+Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M29 已实现（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、CI、镜像冒烟、多 worker 并发与压测、浏览器 E2E、格式化基线）。测试基线 465 passed + 1 skipped（Windows 本机）；CI（Ubuntu）466 passed；浏览器 E2E 5 passed。
 
 ## 必读
 
