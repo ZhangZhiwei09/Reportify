@@ -208,7 +208,8 @@ N. 原问题？
 | 问题覆盖 | 脚本统计 9 篇文档 | 38 条问题、13 处 `**Backlog**` 引用、11 个不同编号 |
 | CodeMap | 文件存在且含 9 个 Context Tree Node + 3 张索引表 | `mydocs/codemap/2026-12-06_15-25_Reportify项目总图.md` |
 | 入口同步 | `AGENTS.md` §2/§8/§9、`CLAUDE.md` 必读与验证清单、架构 `README.md` §2 | 均可检索到 CodeMap 与 backlog |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #19（run `47622167539`，head `32c836f`） | 四个 job 全 success；`test`：`488 passed, 10 deselected in 166.52s`；`e2e`：`10 passed in 13.87s`；`lint` / `image` success |
+| 合并 | PR #19 → squash | `c8253e0 docs(m35): converge open questions and add the project codemap (#19)` |
 
 ## 10. Plan-Execution Diff
 
@@ -235,5 +236,8 @@ N. 原问题？
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #19 → `c8253e0`（squash）。四个 job 全 success（run `47622167539`）。
+- Phase 保持 `Review`，等待用户验收。
 - 下一阶段候选：B2 报告离线复现（唯一有真实产品价值的缺口）、B4 PII 脱敏（安全项）、B1 备份 runbook。
+- 附带发现：dependabot 已开出 #17（`python:3.12-slim` → `3.15-slim`）与 #18（`pytest 8.4.2` → `9.2.0`），
+  两者都与当前基线冲突（项目锁 3.12 与 `pytest<9`），**不应直接合并**，留待独立评估。
