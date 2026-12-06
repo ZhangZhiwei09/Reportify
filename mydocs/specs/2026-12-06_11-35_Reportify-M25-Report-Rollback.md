@@ -189,7 +189,7 @@ async def rollback(self, report_id: UUID, *, version: int) -> ReportRefView:
 | 通知 | `GET /notifications?limit=100` | 存在 `report_id` 匹配且标题含「回滚」 |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `454 passed, 1 skipped in 247.63s` |
-| CI | PR #7 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47603996538`（PR #7） | `lint` / `image` success；`test` `455 passed, 2 warnings in 99.51s` |
 
 ## 10. Plan-Execution Diff
 
