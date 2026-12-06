@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     memory_enabled: bool = True
     memory_max_items: int = 5
 
+    # Profiling samples (M37). ``mask_sensitive`` drops the values of columns that
+    # look personal; ``none`` drops every column's values; ``raw`` disables
+    # redaction and is meant for local debugging only.
+    profiling_sample_mode: Literal["mask_sensitive", "none", "raw"] = "mask_sensitive"
+
     # Notifications and retention (M12).
     notify_webhook_url: SecretStr | None = None
     notify_webhook_timeout_seconds: float = 5.0

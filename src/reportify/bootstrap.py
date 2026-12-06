@@ -103,7 +103,11 @@ async def build_services(
     memory_service = MemoryService(session_factory, max_items=settings.memory_max_items)
     workspace_loader = WorkspaceLoader(settings.workspace_dir)
     metadata_service = MetadataService(session_factory, connector_registry)
-    profiling_service = ProfilingService(session_factory, connector_registry)
+    profiling_service = ProfilingService(
+        session_factory,
+        connector_registry,
+        mode=settings.profiling_sample_mode,
+    )
     assembler = ContextAssembler(
         session_factory,
         char_budget=settings.instructions_char_budget,

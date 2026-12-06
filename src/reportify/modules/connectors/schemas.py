@@ -167,6 +167,8 @@ class ColumnProfile(BaseModel):
     std: float | None = None
     top_values: list[tuple[Any, int]] = Field(default_factory=list)
     sample_values: list[Any] = Field(default_factory=list)
+    # M37: true when the column looked personal and its values were dropped.
+    sensitive: bool = False
     warnings: list[str] = Field(default_factory=list)
 
 

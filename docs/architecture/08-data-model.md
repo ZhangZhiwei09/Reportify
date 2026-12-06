@@ -585,6 +585,7 @@ erDiagram
 | 审计脱敏 | `arguments_redacted` 移除 token、密码、连接串、个人数据字段 |
 | 工具输出 | 只存摘要与 hash；完整结果不落审计表 |
 | SQL | `dataset_snapshot.sql` 只存只读查询；参数化绑定 |
+| Profiling 统计 | `column_metadata.stats` 对敏感列只存形状（空值率、基数），值被清空；三档策略见 04 §9（M37） |
 | 用户标签 | 自由文本，渲染时转义；不进入 SQL 标识符 |
 | 文件路径 | 模板/Skill 路径必须限制在 workspace 根目录内（防路径穿越） |
 
