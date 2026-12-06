@@ -201,7 +201,7 @@ POST /api/v1/mcp/servers/{id}/oauth/device
 | 静态检查 | `uv run ruff check .` | `All checks passed!` |
 | 格式 | `uv run ruff format --check .` | 全仓通过（含 Spec 代码块） |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `445 passed, 1 skipped in 215.58s` |
-| CI | PR #5 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47600927622`（PR #5） | `lint` / `image` success；`test` `446 passed, 2 warnings in 99.75s` |
 
 ## 10. Plan-Execution Diff
 
