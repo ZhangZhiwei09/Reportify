@@ -28,6 +28,14 @@ uv run ruff check .
 uv run pytest
 ```
 
+跨进程队列压测（需要本地 PostgreSQL/Redis，使用延迟脚本模型，不调用真实 LLM）：
+
+```bash
+uv run python -m scripts.stress_queue --workers 3 --runs 24
+```
+
+输出吞吐、p50/p95 与「恰好一次」校验；任一 run 失败或事件计数异常时退出码非 0。
+
 CI（`.github/workflows/ci.yml`）在每次 push 与 PR 上执行同样的检查：`lint` job 跑 `ruff check`，
 `test` job 用真实 `postgres:16` + `redis:7` 服务容器跑全量 pytest，`image` job 构建镜像、
 起 Compose 栈并轮询 `/api/v1/ready`。
