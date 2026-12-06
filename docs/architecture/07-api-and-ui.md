@@ -266,11 +266,17 @@ data: {"tool_call_id":"...","status":"succeeded","duration_ms":820,"summary":"..
 
 | 视图 | 关键内容 |
 | --- | --- |
-| MCP Servers | Server 列表、添加/编辑、测试、工具列表、逐工具授权、OAuth 授权按钮、审计入口 |
+| MCP Servers | Server 列表、添加/编辑、测试、工具列表、逐工具授权、OAuth 授权按钮、设备码授权、审计入口 |
 | Skills | 索引、详情、校验、重新加载、引用工具提示 |
 | Report Templates | 索引、详情、校验、重新加载、允许的 block 类型 |
 
-### 7.3 页面结构
+### 7.3 长期记忆视图（M29）
+
+| 视图 | 关键内容 | 数据来源 |
+| --- | --- | --- |
+| 长期记忆 | 新增（内容 + 类型，写全局）、词面检索、列表与删除 | `/memory`、`/memory/search`、`DELETE /memory/{id}` |
+
+### 7.4 页面结构
 
 ```text
 templates/

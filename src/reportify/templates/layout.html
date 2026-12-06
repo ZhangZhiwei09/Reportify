@@ -14,7 +14,8 @@
         {% for key, label in [("analysis", "分析工作台"), ("reports", "报告库"),
                               ("scheduler", "定时任务"), ("sources", "数据源"),
                               ("metadata", "字段元数据"), ("mcp", "MCP Servers"),
-                              ("skills", "Skills"), ("templates", "Report Templates")] %}
+                              ("skills", "Skills"), ("templates", "Report Templates"),
+                              ("memory", "长期记忆")] %}
         <a class="nav-item{% if active == key %} active{% endif %}" href="/{{ key }}">{{ label }}</a>
         {% endfor %}
       </nav>
