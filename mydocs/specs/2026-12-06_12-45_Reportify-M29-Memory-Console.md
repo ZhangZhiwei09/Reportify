@@ -163,7 +163,7 @@ async function load() {
 | e2e | `pytest -m e2e tests/e2e -q` | `5 passed in 10.45s` |
 | 默认套件 | `pytest -q` | `465 passed, 1 skipped, 5 deselected in 206.69s`（page 参数化 +1） |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
-| CI | PR #11 的 `lint` / `test` / `image` / `e2e` | 待填 |
+| CI | run `47608920569`（PR #11） | `lint` / `image` success；`test` `466 passed, 5 deselected`；`e2e` `5 passed in 9.36s` |
 
 ## 10. Plan-Execution Diff
 
