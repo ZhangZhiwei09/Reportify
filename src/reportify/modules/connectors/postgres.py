@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from reportify.db.models import ColumnMetadata, DatasetSnapshot, DataSource, TableMetadata
+from reportify.modules.connectors import summary as summary_mod
 from reportify.modules.connectors.errors import (
     ConnectionFailed,
     DataLayerError,
@@ -275,6 +276,7 @@ class PostgresConnector:
             query_fingerprint=fingerprint,
             row_count=len(rows),
             columns=[column.model_dump() for column in result_columns],
+            summary=summary_mod.summarize(result_columns, rows),
             time_range=(
                 func.tstzrange(spec.time_range.start, spec.time_range.end, "[]")
                 if spec.time_range and spec.time_range.start and spec.time_range.end
