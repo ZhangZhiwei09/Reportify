@@ -174,7 +174,10 @@ class Settings(BaseSettings):
 - 清理任务（事件/审计/快照/通知）由 `MaintenanceService` 每小时执行，可按 `POST /maintenance/run` 手动触发；
   多进程用 `pg_try_advisory_xact_lock` 互斥，保留期见 08 §9。
 - 定时任务表 `schedule` 的 tick 在 API 进程内运行，`FOR UPDATE SKIP LOCKED` 保证多实例不重复认领。
-- 备份：PostgreSQL 逻辑备份 + `workspace/` 与 `reports/` 目录。
+- 备份：`scripts/backup.py` 逐表 `COPY` 出 CSV + `workspace/`/`reports/` 归档 + 自校验 `manifest.json`；
+  `scripts/restore.py` 校验哈希后按「关约束触发器 → COPY → 重置序列 → 比对行数与 revision」恢复。
+  操作手册与演练记录见 `docs/runbooks/backup-and-restore.md`（M38）。
+  不提供 PITR：RPO 等于上次备份时间。
 - 迁移必须可逆：`tests/integration/test_migration_roundtrip.py` 在探针库上跑
   `upgrade head → downgrade base → upgrade head`，任何 `downgrade()` 断链都会让 CI 变红（M34）。
 

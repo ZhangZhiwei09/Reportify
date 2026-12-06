@@ -248,7 +248,9 @@ sequenceDiagram
      `tests/integration/test_auth_and_recovery.py`。
 2. 报告 HTML 默认写入独立 `reports_dir`（`09-engineering.md`）；具体默认路径与备份策略仍需确认。
    - **结论**：默认路径 `./reports`，与 `workspace_dir` 分离（`core/config.py`）。
-   - **Backlog**：B1 —— 备份与恢复 runbook 仍未落地。
+   - **结论**（M38）：备份策略已落地——`scripts/backup.py` / `scripts/restore.py` +
+     `docs/runbooks/backup-and-restore.md`（逐表 CSV + 文件归档 + manifest 校验 + 恢复演练测试）。
+     不提供 PITR，RPO = 上次备份时间。
 3. 定时任务配置是否复用 `analysis_task`，还是建立独立 `schedule` 实体（§12+）？
    - **结论**（M8）：独立 `schedule` 表，不复用 `analysis_task`。证据：`src/reportify/db/models/schedule.py`、
      迁移 `0007_scheduler.py`。
