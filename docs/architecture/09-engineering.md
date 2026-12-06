@@ -198,6 +198,7 @@ class Settings(BaseSettings):
 | Agent | 用测试模型或 Fake Model 驱动工具循环，不调用真实 DeepSeek | PydanticAI 测试能力（以实际版本 API 为准） |
 | MCP | 本地 Fake MCP Server：发现、调用、超时、错误语义 | FastMCP 测试 Server |
 | 并发 | 双 arq worker 消费同一队列、并发 `sync_builtins` | pytest + 真实 Redis + PostgreSQL |
+| 压测 | 跨进程 worker 消费与吞吐/尾延迟 | `python -m scripts.stress_queue`（M27） |
 | 端到端（可选） | 创建会话 → 运行 → 事件 → 报告引用 | Compose + Playwright（可选，不阻塞 MVP） |
 
 要求：
@@ -323,8 +324,9 @@ M21 把工具注册表 upsert 改为 `ON CONFLICT` 原子写，并用两个真�
 恰好执行一次、可并发重叠」；M22 统一全仓 `ruff format` 并把它纳入 CI；M23 增加 MCP OAuth 设备码（RFC 8628）：服务端持有
 `device_code` 并后台轮询，管理台显示 `user_code` 与终态；M24 增加预注册 client 的 `private_key_jwt`
 （RS256 断言，私钥加密存储）；M25 增加报告回滚（把历史版本字节复制为新版本，版本链标注来源）；
-M26 增加 `comparison` 报告区块（环比表，渲染时计算变化，diff 列出变化指标）。
-未做：跨机器多 worker 压测。
+M26 增加 `comparison` 报告区块（环比表，渲染时计算变化，diff 列出变化指标）；
+M27 增加跨进程队列压测脚本（独立 worker 进程、吞吐与 p50/p95、恰好一次校验）。
+未做：跨主机多 worker 压测。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。
