@@ -28,6 +28,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "playwright>=1.65.3",
     "pytest>=8,<9",
     "pytest-asyncio>=1",
     "ruff>=0.5,<1",
@@ -43,7 +44,9 @@ packages = ["src/reportify"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "-ra --basetemp=.pytest-tmp"
+# Browser E2E (M28) runs in its own CI job; the default suite stays browser-free.
+addopts = "-ra --basetemp=.pytest-tmp -m 'not e2e'"
+markers = ["e2e: browser end-to-end tests (require Playwright and a live server)"]
 
 [tool.ruff]
 line-length = 100

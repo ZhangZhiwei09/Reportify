@@ -54,7 +54,7 @@ def test_superseded_runs_are_cancelled() -> None:
 
 def test_jobs_are_pinned_and_bounded() -> None:
     jobs = WORKFLOW["jobs"]
-    assert set(jobs) == {"lint", "test", "image"}
+    assert set(jobs) == {"lint", "test", "image", "e2e"}
     for name, job in jobs.items():
         assert job["runs-on"] == "ubuntu-24.04", name
         assert job["timeout-minutes"] > 0, name
@@ -114,6 +114,16 @@ def test_image_job_builds_and_smokes_the_stack() -> None:
     cleanup = [step for step in _job_steps("image") if "down -v" in step.get("run", "")]
     assert cleanup, "the image job must tear the stack down"
     assert cleanup[0].get("if") == "always()"
+
+
+def test_e2e_job_installs_a_browser_and_runs_marked_tests() -> None:
+    scripts = "\n".join(_run_scripts("e2e"))
+    assert "playwright install" in scripts
+    assert "chromium" in scripts
+    assert "pytest -m e2e tests/e2e" in scripts
+    env = WORKFLOW["jobs"]["e2e"]["env"]
+    assert "127.0.0.1:5432/reportify" in env["REPORTIFY_TEST_DATABASE_URL"]
+    assert env["REPORTIFY_TEST_REDIS_URL"].startswith("redis://127.0.0.1:6379/")
 
 
 def test_pull_request_template_requests_spec_and_evidence() -> None:

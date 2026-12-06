@@ -28,6 +28,13 @@ uv run ruff check .
 uv run pytest
 ```
 
+浏览器 E2E（Playwright + Chromium，会启动真实服务并用脚本模型）：
+
+```bash
+uv run playwright install chromium
+uv run pytest -m e2e tests/e2e
+```
+
 跨进程队列压测（需要本地 PostgreSQL/Redis，使用延迟脚本模型，不调用真实 LLM）：
 
 ```bash
