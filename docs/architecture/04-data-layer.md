@@ -203,6 +203,7 @@ class ColumnProfile(BaseModel):
     std: float | None
     top_values: list[tuple[Any, int]] = []
     sample_values: list[Any] = []
+    sensitive: bool = False  # M37：命中敏感规则时值为空
     warnings: list[str] = []
 
 
@@ -307,6 +308,19 @@ Pandas 是 MVP 引擎；接口不暴露 Pandas 类型给上层工具契约。
 | 数据漂移 | `columns_hash` 校验；运行前检查 |
 | 资源耗尽 | 内存配额、分块读取、单 run 超时 |
 
+**PII 脱敏（M37）**：`sample_values` 与 `top_values` 是唯一会把单元格原值带出数据库的两个字段——
+它们既进 `column_metadata.stats`（控制台可读），也随 `profile_dataset` 工具返回**进入模型上下文**。
+因此 profile 在构造结果前先做判定：
+
+- 名称启发式（`email`/`phone`/`first_name`/`ssn`/`iban`/`card`…，**不含裸 `name`**）；
+- 取值启发式（邮箱、IPv4、SSN、IBAN、过 Luhn 的卡号、带分隔符的电话），命中比例 ≥50%；
+- 命中即脱敏：清空 `top_values` / `sample_values`，置空 `min/max/mean/std`，保留 `null_ratio`、
+  `distinct_count`，并标记 `sensitive: true`。
+
+`REPORTIFY_PROFILING_SAMPLE_MODE` 三档：`mask_sensitive`（默认）、`none`（全列脱敏，对外环境建议）、
+`raw`（显式关闭脱敏，仅本地调试）。M37 之前写入的 `column_metadata.stats` 可能仍含原值，
+用 `none` 档重新 profile 即可覆盖；历史值不做回填。
+
 ---
 
 ## 10. Failure Modes
@@ -335,8 +349,10 @@ Pandas 是 MVP 引擎；接口不暴露 Pandas 类型给上层工具契约。
    - **结论**：是——Query Builder 只构造单表 + 多列 `group_by`；跨表/复杂聚合由 Analysis Engine 在
      pandas 侧完成。证据：`modules/connectors/query_builder.py`、`modules/analysis/compute.py`。
 4. PII 检测是否引入规则库，还是只做保守的样本脱敏？
-   - **结论**：两者都没做——profiling 会把前 20 个去重**原值**写入 `sample_values`。
-   - **Backlog**：B4 —— 安全项，接入含个人信息的数据源之前必须处理。
+   - **结论**（M37）：两者都做了——名称启发式 + 6 类取值模式（邮箱/IPv4/SSN/IBAN/过 Luhn 的卡号/
+     带分隔符的电话），命中即整列脱敏（`sensitive: true`，值清空、极值置空），并有
+     `REPORTIFY_PROFILING_SAMPLE_MODE` 三档策略。证据：`modules/connectors/redaction.py`、
+     `tests/unit/test_profiling_redaction.py`。
 5. 是否需要保存分析结果的统计摘要，以支持报告离线复现？
    - **结论**（M36）：已实现——`dataset_snapshot.summary` 存聚合统计（不含原始值），
      报告的 `lineage.snapshots[]` 透出，控制台以可读行呈现。证据：`modules/connectors/summary.py`、

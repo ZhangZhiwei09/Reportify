@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from reportify.db.models import ColumnMetadata, TableMetadata
+from reportify.modules.connectors import redaction
 from reportify.modules.connectors.base import ConnectorRegistry
 from reportify.modules.connectors.errors import MetadataNotSynced, QueryRejected, TableNotFound
 from reportify.modules.connectors.schemas import (
@@ -22,15 +23,25 @@ from reportify.modules.connectors.schemas import (
 )
 from reportify.modules.connectors.types import split_table
 
+# M37: how much of a column's values may appear in a profile.
+# ``mask_sensitive`` redacts detected personal columns, ``none`` redacts every
+# column, ``raw`` disables redaction (local debugging only).
+SAMPLE_MODES = frozenset({"mask_sensitive", "none", "raw"})
+
 
 class ProfilingService:
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
         registry: ConnectorRegistry,
+        *,
+        mode: str = "mask_sensitive",
     ) -> None:
+        if mode not in SAMPLE_MODES:
+            raise ValueError(f"unknown profiling sample mode: {mode}")
         self._session_factory = session_factory
         self._registry = registry
+        self._mode = mode
 
     async def profile(
         self,
@@ -96,6 +107,7 @@ class ProfilingService:
                 name,
                 frame[name] if name in frame.columns else pd.Series(dtype="object"),
                 by_name[name].normalized_type,
+                self._mode,
             )
             for name in requested
         ]
@@ -123,7 +135,12 @@ class ProfilingService:
         )
 
 
-def _profile_column(name: str, series: pd.Series, normalized_type: str) -> ColumnProfile:
+def _profile_column(
+    name: str,
+    series: pd.Series,
+    normalized_type: str,
+    mode: str = "mask_sensitive",
+) -> ColumnProfile:
     if len(series) == 0:
         return ColumnProfile(
             name=name,
@@ -153,6 +170,22 @@ def _profile_column(name: str, series: pd.Series, normalized_type: str) -> Colum
         for index, count in series.value_counts(dropna=True).head(20).items()
     ]
     sample_values = [_scalar(value) for value in non_null.drop_duplicates().head(20)]
+
+    if mode != "raw" and (
+        mode == "none"
+        or redaction.is_sensitive(name, [*sample_values, *(value for value, _ in top_values)])
+    ):
+        # M37: a personal column keeps its shape (null ratio, cardinality) and loses
+        # the values — including numeric extremes, which are just as identifying.
+        warnings.append("values redacted: sensitive column")
+        return ColumnProfile(
+            name=name,
+            normalized_type=normalized_type,
+            null_ratio=float(series.isna().mean()),
+            distinct_count=int(series.nunique(dropna=True)),
+            sensitive=True,
+            warnings=warnings,
+        )
 
     return ColumnProfile(
         name=name,
