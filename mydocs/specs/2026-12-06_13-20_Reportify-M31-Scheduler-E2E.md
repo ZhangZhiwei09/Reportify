@@ -152,7 +152,7 @@ def test_scheduler_create_run_now_and_delete(console) -> None:
 | e2e 全量 | `pytest -m e2e tests/e2e -q` | `7 passed in 10.97s` |
 | 默认套件 | `pytest -q` | `470 passed, 1 skipped, 7 deselected in 205.69s` |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
-| CI | PR #13 的 `lint` / `test` / `image` / `e2e` | 待填 |
+| CI | run `47611805580`（PR #13） | `lint` / `image` / `test`（`471 passed, 7 deselected`）/ `e2e`（`7 passed in 12.66s`）全部 success |
 
 ## 10. Plan-Execution Diff
 
