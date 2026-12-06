@@ -22,11 +22,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from reportify.core.jsonable import jsonable
 from reportify.db.models import RunEvent
 
 logger = logging.getLogger(__name__)
 
 CHANNEL_PREFIX = "reportify:run:"
+
+
 
 EventType = Literal[
     "run_started",
@@ -212,7 +215,7 @@ class EventPublisher:
         event_type: EventType,
         payload: dict[str, Any] | None = None,
     ) -> RunEventView:
-        body = payload or {}
+        body = jsonable(payload or {})
         last_error: IntegrityError | None = None
         for _ in range(_MAX_SEQUENCE_ATTEMPTS):
             async with self._session_factory() as session:

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from reportify.core.errors import Conflict, ConversationBusy
 from reportify.core.history import encode as encode_history
+from reportify.core.jsonable import jsonable
 from reportify.db.models import AnalysisTask, TaskRun
 
 ACTIVE_RUN_STATUSES = ("queued", "running", "waiting_approval")
@@ -169,7 +170,7 @@ async def finish_run(
     run.status = status
     run.finished_at = datetime.now(UTC)
     if usage is not None:
-        run.usage = usage
+        run.usage = jsonable(usage)
     if history_blob is not None:
         # M40: gzip+base64 keeps the JSONB column compact; readers accept both shapes.
         run.history_blob = encode_history(history_blob)
@@ -288,5 +289,5 @@ async def set_usage(session: AsyncSession, run_id: UUID, usage: dict[str, Any]) 
     run = await session.get(TaskRun, run_id)
     if run is None:
         return
-    run.usage = usage
+    run.usage = jsonable(usage)
     await session.commit()

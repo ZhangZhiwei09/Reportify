@@ -1036,7 +1036,7 @@ class _EventPump:
 
     async def _on_call(self, event: FunctionToolCallEvent) -> None:
         part = event.part
-        args = part.args if isinstance(part.args, dict) else {}
+        args = _call_args(part)
         redacted = _redact(args)
         self._calls[part.tool_call_id] = (part.tool_name, redacted, time.monotonic())
 
@@ -1094,16 +1094,7 @@ class _EventPump:
             summary = {"ok": False, "summary": text[:500]}
         elif isinstance(part, ToolReturnPart):
             text = str(content)
-            if text.startswith("Unknown tool name"):
-                # The SDK turns an unavailable tool into a model-visible result;
-                # nothing executed, so it is a denial, not a success.
-                status, error_code = "denied", "unknown_tool"
-            elif "tool call was denied" in text.lower():
-                status, error_code = "rejected", "approval_rejected"
-            elif "timed out" in text.lower():
-                status, error_code = "timeout", "timeout"
-            else:
-                status, error_code = "succeeded", None
+            status, error_code = classify_tool_return(text)
             summary = {"ok": status == "succeeded", "summary": text[:500]}
         else:
             status, error_code = "failed", "tool_error"
@@ -1152,6 +1143,62 @@ def hide_approval_gated(specs: list[ToolSpec]) -> tuple[list[ToolSpec], list[str
         spec for spec in specs if not (spec.requires_approval or spec.risk_level == "destructive")
     ]
     return visible, hidden
+
+
+def _call_args(part: Any) -> dict[str, Any]:
+    """Arguments of a tool call as a dict (M42).
+
+    PydanticAI carries the arguments as JSON *text* on ``ToolCallPart.args``. The
+    old code only accepted a dict and silently fell back to ``{}``, which blanked
+    every audit row and — worse — made the loop detector compare
+    ``tool_name:{}`` for calls with completely different arguments, so three calls
+    to the same tool looked like an infinite loop.
+    """
+    as_dict = getattr(part, "args_as_dict", None)
+    if callable(as_dict):
+        try:
+            parsed = as_dict()
+        except Exception:  # noqa: BLE001 - malformed payloads fall through
+            parsed = None
+        if isinstance(parsed, dict):
+            return parsed
+    raw = getattr(part, "args", None)
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            loaded = json.loads(raw)
+        except ValueError:
+            return {}
+        return loaded if isinstance(loaded, dict) else {}
+    return {}
+
+
+_VALIDATION_OPENINGS = ("[{'type':", '[{"type":', "[{'loc':", "validation error")
+
+
+def classify_tool_return(text: str) -> tuple[str, str | None]:
+    """Map the model-visible result text to an audit status (M42).
+
+    PydanticAI surfaces *argument validation* failures as a ``ToolReturnPart``
+    whose content is the validation text, not a raised error. Treating that as
+    ``succeeded`` hides the real reason a tool "did nothing" — the audit, the SSE
+    stream and the run summary all lied. Anything that starts like a validation
+    dump is a rejected call.
+    """
+    lowered = text.lower()
+    if text.startswith("Unknown tool name"):
+        # The SDK turns an unavailable tool into a model-visible result;
+        # nothing executed, so it is a denial, not a success.
+        return "denied", "unknown_tool"
+    if "tool call was denied" in lowered:
+        return "rejected", "approval_rejected"
+    if "timed out" in lowered:
+        return "timeout", "timeout"
+    stripped = text.lstrip()
+    if "validation error" in lowered or stripped.startswith(_VALIDATION_OPENINGS):
+        return "failed", "invalid_arguments"
+    return "succeeded", None
 
 
 def _fingerprint(tool_name: str, args: Any) -> str:

@@ -67,6 +67,10 @@ BUILTIN_SPECS: tuple[ToolSpec, ...] = (
         description=(
             "用结构化 QuerySpec 做只读查询（不支持原始 SQL）。返回结果预览、"
             "行数、lineage 与 snapshot_id；完整结果留在服务端。"
+            "明细查询只传 columns；聚合查询只传 aggregates（可带 group_by），"
+            "两者不能同时出现。例：按 region 汇总金额 = "
+            "spec={table, aggregates:[{func:sum, column:amount, alias:total}], "
+            "group_by:[{name:region}]}。"
         ),
         arguments={
             "data_source_id": "string",
