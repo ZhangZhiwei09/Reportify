@@ -1,6 +1,6 @@
 # Multi-stage build: dependencies resolve once, the runtime image stays lean and
 # runs as a non-root user (09 §9). Only PyPI is required at build time.
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     UV_COMPILE_BYTECODE=1 \
@@ -15,7 +15,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 RUN useradd --create-home --uid 10001 appuser
 WORKDIR /app
