@@ -227,6 +227,9 @@ class Settings(BaseSettings):
 - 集成测试自己执行 `alembic upgrade head` 并清理数据，工作流不重复迁移。
 - `image` job 验证「镜像可构建 + 迁移顺序 + 就绪探针」；多 worker 并发留待 M21。
 - 格式由 `ruff format --check` 把关（M22），全仓已统一，不再依赖各次编辑的偶然风格。
+- `image` job 用 `docker/setup-buildx-action` + `docker/build-push-action`（`load: true`、`type=gha`
+  层缓存）构建 `reportify:local`，再用 `docker compose up -d --no-build` 起栈（M32）。
+- `e2e` job 缓存 `~/.cache/ms-playwright`（key 绑定 `uv.lock`），命中时只补系统依赖，不重复下载浏览器。
 - 每个阶段的 PR 需附带 Spec 与验证证据（`.github/PULL_REQUEST_TEMPLATE.md`）。
 
 ---
@@ -331,7 +334,8 @@ M27 增加跨进程队列压测脚本（独立 worker 进程、吞吐与 p50/p95
 M28 增加浏览器 E2E 冒烟（Playwright + Chromium，4 条用例，CI 独立 job）；
 M29 增加管理台「长期记忆」页（新增/检索/删除，E2E 覆盖）；
 M30 增加报告 PDF 导出（headless Chromium 打印、首次渲染后缓存、缺浏览器降级 503）；
-M31 增加定时任务页的浏览器闭环（建任务 → 立即运行 → 运行数 → 删除）。
+M31 增加定时任务页的浏览器闭环（建任务 → 立即运行 → 运行数 → 删除）；
+M32 给 CI 加缓存：Playwright 浏览器缓存 + Docker 层缓存（image job 改用 buildx）。
 未做：跨主机多 worker 压测。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 

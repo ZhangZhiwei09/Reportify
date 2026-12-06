@@ -91,10 +91,18 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
       - name: Build the image shared by migrate/api/worker
-        run: docker compose build
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: reportify:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Start the stack
-        run: docker compose up -d postgres redis migrate api
+        run: docker compose up -d --no-build postgres redis migrate api
       - name: Wait for readiness
         run: |
           for attempt in $(seq 1 60); do
@@ -151,6 +159,12 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --frozen
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('uv.lock') }}
+          restore-keys: playwright-
       - name: Install Chromium
         run: uv run --no-sync playwright install --with-deps chromium
       - name: Browser smoke tests

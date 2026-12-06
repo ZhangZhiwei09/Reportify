@@ -105,13 +105,24 @@ def test_uv_pin_matches_the_dockerfile() -> None:
     assert WORKFLOW["env"]["PYTHON_VERSION"] == "3.12"
 
 
-def test_image_job_builds_and_smokes_the_stack() -> None:
+def test_image_job_builds_with_a_layer_cache_and_smokes_the_stack() -> None:
+    steps = _job_steps("image")
+    assert "docker/setup-buildx-action@v4.4.1" in _actions("image")
+    build = next(
+        step for step in steps if str(step.get("uses", "")).startswith("docker/build-push-action")
+    )
+    options = build["with"]
+    assert options["load"] is True
+    assert options["push"] is False
+    assert options["tags"] == "reportify:local"
+    assert options["cache-from"] == "type=gha"
+    assert options["cache-to"] == "type=gha,mode=max"
+
     scripts = "\n".join(_run_scripts("image"))
-    assert "docker compose build" in scripts
-    assert "docker compose up -d" in scripts
+    assert "docker compose up -d --no-build" in scripts
     assert "/api/v1/ready" in scripts
     assert "docker compose logs" in scripts
-    cleanup = [step for step in _job_steps("image") if "down -v" in step.get("run", "")]
+    cleanup = [step for step in steps if "down -v" in step.get("run", "")]
     assert cleanup, "the image job must tear the stack down"
     assert cleanup[0].get("if") == "always()"
 
@@ -124,6 +135,16 @@ def test_e2e_job_installs_a_browser_and_runs_marked_tests() -> None:
     env = WORKFLOW["jobs"]["e2e"]["env"]
     assert "127.0.0.1:5432/reportify" in env["REPORTIFY_TEST_DATABASE_URL"]
     assert env["REPORTIFY_TEST_REDIS_URL"].startswith("redis://127.0.0.1:6379/")
+
+
+def test_e2e_job_caches_the_browser_download() -> None:
+    cache = next(
+        step for step in _job_steps("e2e") if str(step.get("uses", "")).startswith("actions/cache")
+    )
+    options = cache["with"]
+    assert options["path"] == "~/.cache/ms-playwright"
+    assert "hashFiles('uv.lock')" in options["key"]
+    assert options["restore-keys"] == "playwright-"
 
 
 def test_pull_request_template_requests_spec_and_evidence() -> None:
