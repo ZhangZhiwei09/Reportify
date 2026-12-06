@@ -167,7 +167,7 @@ def console(browser, live_server):
 | 默认套件 | `pytest -q` | `464 passed, 1 skipped, 4 deselected in 234.77s` |
 | 契约 | `pytest tests/unit/test_ci_workflow.py -q` | `13 passed` |
 | 静态检查 | `uv run ruff check .` / `format --check .` | 通过 |
-| CI | PR #10 的 `lint` / `test` / `image` / `e2e` | 待填 |
+| CI | run `47607862928`（PR #10） | `lint` / `image` / `test`（`465 passed, 4 deselected`）/ `e2e`（`4 passed in 9.40s`）全部 success |
 
 ## 10. Plan-Execution Diff
 
