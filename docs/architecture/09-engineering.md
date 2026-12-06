@@ -160,6 +160,8 @@ class Settings(BaseSettings):
   `auth_token` / `notify_webhook_url` 等同于未设置（M20）。
 - 配置只从环境/文件读取，不从数据库读取密钥。
 - 所有超时、限制、模型名可配置，代码中只保留安全下限。
+- `.env.example` 是运维唯一的字段清单，与 `Settings` 由 `tests/unit/test_env_example.py`
+  双向校验：新增字段必须补示例，改名后残留的旧变量名会让测试失败（M34）。
 
 ---
 
@@ -173,6 +175,8 @@ class Settings(BaseSettings):
   多进程用 `pg_try_advisory_xact_lock` 互斥，保留期见 08 §9。
 - 定时任务表 `schedule` 的 tick 在 API 进程内运行，`FOR UPDATE SKIP LOCKED` 保证多实例不重复认领。
 - 备份：PostgreSQL 逻辑备份 + `workspace/` 与 `reports/` 目录。
+- 迁移必须可逆：`tests/integration/test_migration_roundtrip.py` 在探针库上跑
+  `upgrade head → downgrade base → upgrade head`，任何 `downgrade()` 断链都会让 CI 变红（M34）。
 
 ---
 
@@ -207,7 +211,10 @@ class Settings(BaseSettings):
 - 安全相关模块（SSRF、授权、查询构造、脱敏）必须有负面用例。
 - 迁移必须有升级测试；禁止只改模型不写迁移。
 - 并发写入（工具注册表 upsert、worker 启动）必须幂等，允许多副本同时启动（M21）。
-- 覆盖率目标：核心安全与 Runtime ≥70%，整体不设硬指标。
+- 覆盖率目标：核心安全与 Runtime ≥70%，整体不设硬指标。M34 把目标落成门禁：CI 的 `test`
+  job 用 `pytest -q --cov=reportify` 采集，再由
+  `coverage report --include="*/core/ssrf.py,*/modules/security/*,*/modules/runtime/*,*/modules/connectors/query_builder.py" --fail-under=70`
+  判定（基线：security+runtime 92%，整体 87%）。默认 `pytest -q` 不加载 coverage，避免本地套件变慢。
 
 ### 8.1 持续集成（M19/M20）
 
@@ -216,7 +223,7 @@ class Settings(BaseSettings):
 | job | 内容 |
 | --- | --- |
 | `lint` | `uv sync --frozen` + `ruff check .` + `ruff format --check .` |
-| `test` | 真实 `postgres:16` / `redis:7` service 容器 + 全量 `pytest -q` |
+| `test` | 真实 `postgres:16` / `redis:7` service 容器 + 全量 `pytest -q --cov=reportify` + 覆盖率门禁 |
 | `image` | `docker compose build` → 起 migrate/api → 轮询 `/api/v1/ready` → 清理 |
 
 约束：
@@ -230,6 +237,9 @@ class Settings(BaseSettings):
 - `image` job 用 `docker compose build` 构建共享镜像；buildx + GHA 层缓存在 M32 实测冷启动
   280s（层导出/导入 + 缓存上传），比 compose 的 89s 慢，已回退。
 - `e2e` job 缓存 `~/.cache/ms-playwright`（key 绑定 `uv.lock`），命中时只补系统依赖，不重复下载浏览器。
+- 覆盖率门禁见 §8（M34）；迁移可逆性由 `test_migration_roundtrip.py` 保证（M34）。
+- 依赖更新由 `.github/dependabot.yml` 每周开 grouped PR（`uv` / `github-actions` / `docker`，
+  上限 5 个，只开 PR 不自动合并）；配置本身由 `tests/unit/test_dependabot.py` 约束（M34）。
 - 每个阶段的 PR 需附带 Spec 与验证证据（`.github/PULL_REQUEST_TEMPLATE.md`）。
 
 ---

@@ -32,6 +32,7 @@ dev = [
     "playwright>=1.65.3",
     "pytest>=8,<9",
     "pytest-asyncio>=1",
+    "pytest-cov>=7.1.0",
     "ruff>=0.5,<1",
 ]
 
@@ -48,6 +49,14 @@ asyncio_mode = "auto"
 # Browser E2E (M28) runs in its own CI job; the default suite stays browser-free.
 addopts = "-ra --basetemp=.pytest-tmp -m 'not e2e'"
 markers = ["e2e: browser end-to-end tests (require Playwright and a live server)"]
+
+# Coverage is measured by CI and by explicit `pytest --cov` runs, never by the
+# default addopts: it would add ~40s to every local suite for numbers nobody reads.
+[tool.coverage.run]
+source = ["reportify"]
+
+[tool.coverage.report]
+skip_covered = true
 
 [tool.ruff]
 line-length = 100

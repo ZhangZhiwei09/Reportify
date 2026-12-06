@@ -1,13 +1,13 @@
 # CLAUDE.md
 
 > Claude Code 项目入口。完整规则见 [AGENTS.md](AGENTS.md)；两者冲突时以 `AGENTS.md` 与最新 Spec 为准。  
-> 最后更新：2026-12-05。
+> 最后更新：2026-12-06。
 
 ---
 
 ## 项目
 
-Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M33 已实现（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线）。测试基线 471 passed + 1 skipped（Windows 本机）；CI（Ubuntu）472 passed；浏览器 E2E 10 passed。
+Reportify：通用型 AI 数据分析与可视化 Agent 平台。架构设计 V3 已完成，M0–M34 已实现（数据层、Runtime、MCP/OAuth（含设备码与 `private_key_jwt`）、报告与版本链（含回滚、对比区块、PDF 导出）、调度、记忆与记忆管理页、清理/通知、worker 队列、上下文压缩、CI（含缓存）、镜像冒烟、多 worker 并发与压测、浏览器 E2E 与布局回归、格式化基线、工程门禁）。测试基线 482 passed + 1 skipped（Windows 本机）；CI（Ubuntu）483 passed；浏览器 E2E 10 passed；覆盖率门禁 91%，整体 87%。
 
 ## 必读
 
@@ -44,6 +44,9 @@ Python 3.12、FastAPI、SQLAlchemy 2.0 async、Pydantic v2、Alembic、uv、Pyda
 - 中文正文；标识符英文；每篇架构文档保持固定结构。
 - 跨文档字段/事件/状态以 `08-data-model.md` 为准。
 - 外部事实注明来源与核查日期；未证实项标 `未确认`。
+- 新增/改名 `Settings` 字段必须同步 `.env.example`（`tests/unit/test_env_example.py` 双向校验）。
+- 迁移必须可逆（`test_migration_roundtrip.py` 跑 `upgrade → downgrade base → upgrade`）。
+- 覆盖率门禁：security + runtime + SSRF + Query Builder ≥70%，CI 的 `coverage report --fail-under=70` 强制。
 - 没有测试、日志或用户验收，不得宣布完成。
 
 ## 恢复

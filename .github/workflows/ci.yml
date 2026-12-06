@@ -83,7 +83,14 @@ jobs:
       # The integration fixtures run `alembic upgrade head` themselves, so the
       # workflow only has to provide an empty database.
       - name: Test
-        run: uv run --no-sync pytest -q
+        run: uv run --no-sync pytest -q --cov=reportify --cov-report=term-missing
+      # M34: 09 §8 promises >=70% for security and runtime. This step is what turns
+      # that promise into a red build once it stops being true.
+      - name: Coverage gate (security + runtime >= 70%)
+        run: >-
+          uv run --no-sync coverage report
+          --include="*/core/ssrf.py,*/modules/security/*,*/modules/runtime/*,*/modules/connectors/query_builder.py"
+          --fail-under=70
 
   image:
     name: image (compose smoke)
