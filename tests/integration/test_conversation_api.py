@@ -77,6 +77,8 @@ def test_send_message_runs_and_records_messages(client_factory) -> None:
     sequences = [item["sequence"] for item in page["items"]]
     assert sequences == sorted(sequences)
     assert page["items"][0]["content"] == "分析一下"
+    # M39: every message advertises the payload shape it was written with.
+    assert {item["payload_version"] for item in page["items"]} == {1}
 
 
 def test_message_pagination_with_after_sequence(client_factory) -> None:

@@ -154,6 +154,15 @@ def test_authorized_mcp_tool_is_callable_by_agent(
     api_audits = client.get("/api/v1/mcp/audits", params={"tool_name": model_name}).json()
     assert any(item["run_id"] == sent["run_id"] for item in api_audits)
 
+    # M39: the same trail downloads as CSV, header first (07 Q3).
+    export = client.get("/api/v1/mcp/audits/export.csv", params={"tool_name": model_name})
+    assert export.status_code == 200
+    assert export.headers["content-type"].startswith("text/csv")
+    assert "attachment" in export.headers["content-disposition"]
+    lines = export.text.strip().splitlines()
+    assert lines[0].startswith("created_at,")
+    assert any(model_name in line for line in lines[1:])
+
 
 def test_ungranted_mcp_tool_is_invisible(
     client_factory,

@@ -88,6 +88,16 @@ def test_generate_report_through_a_run(client_factory, seeded_snapshot, database
     listed = client.get("/api/v1/reports").json()
     assert any(item["id"] == str(report["id"]) for item in listed)
 
+    # M39: title search, status filter and task filter (07 Q4).
+    matched = client.get("/api/v1/reports", params={"q": "状态分布"}).json()
+    assert any(item["id"] == str(report["id"]) for item in matched)
+    unmatched = client.get("/api/v1/reports", params={"q": "没有这份报告"}).json()
+    assert all(item["id"] != str(report["id"]) for item in unmatched)
+    by_status = client.get("/api/v1/reports", params={"status": "generated"}).json()
+    assert any(item["id"] == str(report["id"]) for item in by_status)
+    by_task = client.get("/api/v1/reports", params={"task_id": sent["task_id"]}).json()
+    assert [item["id"] for item in by_task] == [str(report["id"])]
+
     detail = client.get(f"/api/v1/reports/{report['id']}").json()
     assert detail["renderer"] == "echarts-v1"
     assert detail["lineage"]["snapshot_ids"] == [snapshot_id]

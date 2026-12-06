@@ -173,7 +173,12 @@
 
   async function load() {
     try {
-      const reports = await RF.get("/reports?limit=50");
+      const params = new URLSearchParams({ limit: "50" });
+      const query = document.getElementById("report-search").value.trim();
+      const status = document.getElementById("report-status").value;
+      if (query) { params.set("q", query); }
+      if (status) { params.set("status", status); }
+      const reports = await RF.get("/reports?" + params.toString());
       RF.clear(rows);
       if (!reports.length) {
         const row = document.createElement("tr");
@@ -192,6 +197,10 @@
   }
 
   document.getElementById("refresh").addEventListener("click", load);
+  document.getElementById("report-status").addEventListener("change", load);
+  document.getElementById("report-search").addEventListener("keydown", function (event) {
+    if (event.key === "Enter") { load(); }
+  });
   document.getElementById("rollback-run").addEventListener("click", rollback);
   load();
 })();

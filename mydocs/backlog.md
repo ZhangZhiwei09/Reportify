@@ -13,12 +13,8 @@
 | --- | --- | --- | --- | --- |
 | B3 | `history_blob` 存储增长治理 | 02 Q3、08 Q1 | 仍按 run 全量保存；M14 只压缩**送入模型**的上下文，不压缩存储 | 单库 `history_blob` 超过 10GB 或备份时间明显变长 |
 | B5 | MCP 工具结果缓存 | 03 Q4 | 只缓存工具清单，不缓存调用结果 | 出现高频重复只读调用、且外部 API 有配额压力时 |
-| B6 | 报告库搜索与筛选 | 07 Q4 | `/reports` 只按时间列出，无搜索、无筛选 | 报告数量过百 |
-| B7 | MCP 审计导出 CSV | 07 Q3 | `/mcp` 审计只读展示 | 需要离线对账或外部审计 |
 | B8 | 多 Model Provider 切换点 | 01 Q4 | 只有 DeepSeek 配置项，`agent_factory.py` 是唯一构造点，不做抽象层 | 出现第二个必须支持的真实模型供应商 |
 | B9 | 模板 `schema_version` 迁移机制 | 06 Q3 | `TemplateMeta.schema_version` 已读入并暴露，但没有迁移逻辑，不兼容模板只能人工改 | 首次出现破坏性模板结构升级 |
-| B10 | `workspace/` 示例初始化命令 | 09 Q4 | 仓库不含示例 workspace，用户需照 06 文档手写 | 新用户首次上手成本成为反馈焦点 |
-| B11 | `message.payload` schema 版本字段 | 08 Q4 | 事件与消息 payload 无版本号，结构演进只能靠兼容读 | 首次需要不兼容修改 payload 结构 |
 | B12 | 跨主机多 worker 压测 | M27 | 压测只在单机多进程验证；跨主机需要 ≥2 台机器 | 有第二台可压测主机 |
 | B13 | 移动端适配 | M33 | 控制台定位为桌面工具，E2E 只覆盖两个桌面视口 | 明确要求手机端使用 |
 | B14 | 真实公网 MCP server 端到端 | M35 | OAuth 全链路只在 `tests/integration/fake_oauth.py` 上验证过 | 接入第一个真实 OAuth MCP server 时 |

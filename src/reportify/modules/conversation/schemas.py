@@ -50,6 +50,7 @@ class MessageRead(BaseModel):
     message_type: str
     content: str
     payload: dict[str, Any] = Field(default_factory=dict)
+    payload_version: int = 1
     created_at: datetime
 
 

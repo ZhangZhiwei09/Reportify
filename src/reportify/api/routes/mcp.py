@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 import logging
 from typing import Annotated
 from uuid import UUID
@@ -218,6 +221,56 @@ async def oauth_callback(
     completed = RedirectResponse("/mcp?oauth=connected", status_code=303)
     completed.delete_cookie(OAUTH_STATE_COOKIE, path="/api/v1/mcp")
     return completed
+
+
+@router.get("/audits/export.csv")
+async def export_audits(
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+    limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
+    tool_name: str | None = None,
+) -> Response:
+    """Download the MCP audit trail as CSV (M39, 07 Q3).
+
+    ``arguments_redacted`` is already the redacted copy stored by the audit writer
+    (03 §10); this endpoint never re-reads raw arguments.
+    """
+    async with session_factory() as session:
+        rows = await tools_repo.list_audits(
+            session,
+            source="mcp",
+            tool_name=tool_name,
+            limit=limit,
+        )
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "created_at",
+            "tool_name",
+            "status",
+            "error_code",
+            "duration_ms",
+            "run_id",
+            "arguments_redacted",
+        ]
+    )
+    for row in rows:
+        writer.writerow(
+            [
+                row.created_at.isoformat(),
+                row.tool_name,
+                row.status,
+                row.error_code or "",
+                row.duration_ms if row.duration_ms is not None else "",
+                str(row.run_id),
+                json.dumps(row.arguments_redacted or {}, ensure_ascii=False, sort_keys=True),
+            ]
+        )
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="mcp-audits.csv"'},
+    )
 
 
 @router.get("/audits")
