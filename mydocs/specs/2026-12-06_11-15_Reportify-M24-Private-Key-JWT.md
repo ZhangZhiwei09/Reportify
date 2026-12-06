@@ -181,7 +181,7 @@ def client_assertion(private_key_pem: str, *, client_id: str, audience: str) -> 
 | 静态检查 | `uv run ruff check .` | `All checks passed!` |
 | 格式 | `uv run ruff format --check .` | 全仓通过 |
 | 全量（本机） | `pytest -q`（真实 PG/Redis） | `450 passed, 1 skipped in 217.31s` |
-| CI | PR #6 的 `lint` / `test` / `image` | 待填 |
+| CI | run `47602141833`（PR #6） | `lint` / `image` success；`test` `451 passed, 2 warnings in 108.87s` |
 
 ## 10. Plan-Execution Diff
 
