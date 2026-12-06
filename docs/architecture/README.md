@@ -36,8 +36,9 @@ Reportify 是一个通用型 AI 数据分析与可视化 Agent 平台：用户�
 
 - `mydocs/codemap/`：面向 Agent 的代码地形图，回答「先读哪里、改这里牵动谁、怎么验证」。
   架构文档讲**为什么这样设计**，CodeMap 讲**代码在哪**。
-- `mydocs/backlog.md`：明确知道没做、且决定暂不做的 15 项，每条带触发条件。
+- `mydocs/backlog.md`：明确知道没做、且决定暂不做的 13 项，每条带触发条件。
   本目录的 `## Open Questions` 已经逐条给出 `**结论**` 或 `**Backlog**：Bn` 指针，不再是悬空列表。
+- `docs/runbooks/`：面向运维的操作手册（备份与恢复等），与架构文档分开放。
 
 ---
 
