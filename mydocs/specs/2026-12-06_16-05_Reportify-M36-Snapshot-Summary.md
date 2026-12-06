@@ -210,7 +210,8 @@ min/max/mean 或非数值列的基数），再附原始 JSON——保留排障�
 | 迁移往返 | `uv run pytest tests/integration/test_migration_roundtrip.py -q` | 1 passed（含新增列） |
 | 文档契约 | `uv run pytest tests/unit/test_architecture_docs.py -q` | 5 passed（B2 删除后无悬空指针） |
 | 全量套件 | `uv run pytest -q` | `500 passed, 1 skipped, 10 deselected in 199.94s` |
-| CI | PR 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #20（run `47623186234`，head `b678752`） | 四个 job 全 success；`test`：`501 passed, 10 deselected in 125.09s`，覆盖率步骤 `TOTAL 7501 946 87%`，门禁 `TOTAL 1078 93 91%`；`e2e`：`10 passed in 12.07s`；`lint` / `image` success |
+| 合并 | PR #20 → squash | `ac14ac4 feat(m36): store value-free snapshot summaries so reports stay explainable (#20)` |
 
 ## 10. Plan-Execution Diff
 
@@ -237,5 +238,7 @@ min/max/mean 或非数值列的基数），再附原始 JSON——保留排障�
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR 四个检查通过后 squash 合并。
+- 已合并：PR #20 → `ac14ac4`（squash）。四个 job 全 success（run `47623186234`）。
+- Phase 保持 `Review`，等待用户验收。
 - 台账更新：B2 关闭；剩余 14 项，其中 **B4（PII 脱敏）是唯一安全项**。
+- 覆盖率变化：整体 `7501 / 946 / 87%`（新增 ~44 行代码全部被测试覆盖，miss 反降 3）；门禁 `1078 / 93 / 91%`。
