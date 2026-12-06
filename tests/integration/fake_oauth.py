@@ -8,16 +8,29 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import threading
 import time
 from typing import Any
 from urllib.parse import urlencode
 
 import uvicorn
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from tests.integration.fake_mcp import free_port
+
+
+def _b64url_decode(value: str) -> str:
+    padding = "=" * (-len(value) % 4)
+    return base64.urlsafe_b64decode(value + padding).decode("utf-8")
+
+
+def _b64url_decode_bytes(value: str) -> bytes:
+    padding = "=" * (-len(value) % 4)
+    return base64.urlsafe_b64decode(value + padding)
 
 
 class FakeOAuthServer:
@@ -35,6 +48,8 @@ class FakeOAuthServer:
         device_auto_approve_after: int | None = None,
         device_deny_after: int | None = None,
         device_slow_down_polls: int = 0,
+        require_private_key_jwt: bool = False,
+        client_public_key_pem: str | None = None,
     ) -> None:
         self.port = free_port()
         self.issuer = f"http://127.0.0.1:{self.port}"
@@ -49,6 +64,8 @@ class FakeOAuthServer:
         self.device_auto_approve_after = device_auto_approve_after
         self.device_deny_after = device_deny_after
         self.device_slow_down_polls = device_slow_down_polls
+        self.require_private_key_jwt = require_private_key_jwt
+        self.client_public_key_pem = client_public_key_pem
         self.codes: dict[str, dict[str, str]] = {}
         self.device_codes: dict[str, dict[str, Any]] = {}
         self.refresh_tokens: set[str] = set()
@@ -56,6 +73,7 @@ class FakeOAuthServer:
         self.refresh_calls = 0
         self.token_calls = 0
         self.device_polls = 0
+        self.assertion_calls = 0
         self._counter = 0
         self.app = FastAPI()
         self._routes()
@@ -191,8 +209,15 @@ class FakeOAuthServer:
             client_id: str | None = Form(default=None),
             client_secret: str | None = Form(default=None),
             device_code: str | None = Form(default=None),
+            client_assertion: str | None = Form(default=None),
+            client_assertion_type: str | None = Form(default=None),
         ) -> JSONResponse:
             self.token_calls += 1
+            if self.require_private_key_jwt:
+                if client_assertion_type != (
+                    "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+                ) or not self._verify_assertion(client_assertion, client_id):
+                    return JSONResponse({"error": "invalid_client"}, status_code=401)
             if self.client_secret is not None and client_secret != self.client_secret:
                 return JSONResponse({"error": "invalid_client"}, status_code=401)
             if grant_type == "urn:ietf:params:oauth:grant-type:device_code":
@@ -214,6 +239,36 @@ class FakeOAuthServer:
                     return JSONResponse({"error": "invalid_grant"}, status_code=400)
                 return self._issue(refresh_token=refresh_token)
             return JSONResponse({"error": "unsupported_grant_type"}, status_code=400)
+
+    def _verify_assertion(self, token: str | None, client_id: str | None) -> bool:
+        """Validate an RS256 client assertion the way a real AS would (M24)."""
+        self.assertion_calls += 1
+        if not token or self.client_public_key_pem is None:
+            return False
+        try:
+            header_b64, claims_b64, signature_b64 = token.split(".")
+            header = json.loads(_b64url_decode(header_b64))
+            claims = json.loads(_b64url_decode(claims_b64))
+            signature = _b64url_decode_bytes(signature_b64)
+        except Exception:  # noqa: BLE001 - any malformed assertion is invalid
+            return False
+        if header.get("alg") != "RS256":
+            return False
+        public_key = serialization.load_pem_public_key(self.client_public_key_pem.encode("utf-8"))
+        try:
+            public_key.verify(
+                signature,
+                f"{header_b64}.{claims_b64}".encode("ascii"),
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
+        except Exception:  # noqa: BLE001 - invalid signature
+            return False
+        if claims.get("iss") != client_id or claims.get("sub") != client_id:
+            return False
+        if claims.get("aud") != f"{self.issuer}/token":
+            return False
+        return int(claims.get("exp") or 0) > time.time()
 
     def _device_token(self, device_code: str | None) -> JSONResponse:
         """RFC 8628 §3.5 polling outcomes, driven by the test knobs."""

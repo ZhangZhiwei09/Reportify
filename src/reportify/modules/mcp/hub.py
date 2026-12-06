@@ -23,7 +23,12 @@ from reportify.modules.mcp.client import (
     MCPServerSpec,
     PydanticAIMCPClient,
 )
-from reportify.modules.mcp.oauth import CLIENT_SECRET_NAME, MCPOAuthService, OAuthError
+from reportify.modules.mcp.oauth import (
+    CLIENT_KEY_NAME,
+    CLIENT_SECRET_NAME,
+    MCPOAuthService,
+    OAuthError,
+)
 from reportify.modules.mcp.schemas import (
     DiscoveryResult,
     GrantRequest,
@@ -98,6 +103,19 @@ class MCPHub:
                         key_version=encrypted.key_version,
                     )
                 )
+            if payload.oauth_private_key is not None:
+                encrypted = self._secret_service.encrypt(
+                    payload.oauth_private_key.get_secret_value()
+                )
+                session.add(
+                    Secret(
+                        name=CLIENT_KEY_NAME.format(slug=payload.slug),
+                        ciphertext=encrypted.ciphertext,
+                        nonce=encrypted.nonce,
+                        key_version=encrypted.key_version,
+                    )
+                )
+                oauth_metadata["token_endpoint_auth_method"] = "private_key_jwt"
 
             server = await mcp_repo.create_server(
                 session,
@@ -170,40 +188,57 @@ class MCPHub:
                     secret.nonce = encrypted.nonce
                     secret.key_version = encrypted.key_version
 
-            if payload.oauth_client_id is not None or payload.oauth_client_secret is not None:
+            if (
+                payload.oauth_client_id is not None
+                or payload.oauth_client_secret is not None
+                or payload.oauth_private_key is not None
+            ):
                 effective = payload.auth_type or server.auth_type
                 if effective != "oauth":
                     raise InvalidArgument("oauth client fields require auth_type=oauth")
+                if (
+                    payload.oauth_client_secret is not None
+                    and payload.oauth_private_key is not None
+                ):
+                    raise InvalidArgument("choose either oauth client secret or private key")
                 metadata = dict(server.oauth_metadata or {})
                 if payload.oauth_client_id is not None:
                     metadata["client_id"] = payload.oauth_client_id
                 if payload.oauth_client_secret is not None:
                     if not metadata.get("client_id"):
                         raise InvalidArgument("oauth client secret requires a client id")
-                    await self._upsert_client_secret(
+                    await self._upsert_secret(
                         session,
-                        server.slug,
+                        CLIENT_SECRET_NAME.format(slug=server.slug),
                         payload.oauth_client_secret.get_secret_value(),
                     )
+                    metadata.pop("token_endpoint_auth_method", None)
+                if payload.oauth_private_key is not None:
+                    if not metadata.get("client_id"):
+                        raise InvalidArgument("oauth private key requires a client id")
+                    await self._upsert_secret(
+                        session,
+                        CLIENT_KEY_NAME.format(slug=server.slug),
+                        payload.oauth_private_key.get_secret_value(),
+                    )
+                    metadata["token_endpoint_auth_method"] = "private_key_jwt"
                 fields["oauth_metadata"] = metadata
 
             server = await mcp_repo.update_server(session, server, **fields)
             return self._read(server)
 
-    async def _upsert_client_secret(
+    async def _upsert_secret(
         self,
         session: AsyncSession,
-        slug: str,
+        name: str,
         value: str,
     ) -> None:
         encrypted = self._secret_service.encrypt(value)
-        secret = await session.scalar(
-            select(Secret).where(Secret.name == CLIENT_SECRET_NAME.format(slug=slug))
-        )
+        secret = await session.scalar(select(Secret).where(Secret.name == name))
         if secret is None:
             session.add(
                 Secret(
-                    name=CLIENT_SECRET_NAME.format(slug=slug),
+                    name=name,
                     ciphertext=encrypted.ciphertext,
                     nonce=encrypted.nonce,
                     key_version=encrypted.key_version,

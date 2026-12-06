@@ -327,6 +327,8 @@ def oauth_pair():
         device_auto_approve_after: int | None = None,
         device_deny_after: int | None = None,
         device_slow_down_polls: int = 0,
+        require_private_key_jwt: bool = False,
+        client_public_key_pem: str | None = None,
     ):
         oauth = FakeOAuthServer(
             expires_in=expires_in,
@@ -340,6 +342,8 @@ def oauth_pair():
             device_auto_approve_after=device_auto_approve_after,
             device_deny_after=device_deny_after,
             device_slow_down_polls=device_slow_down_polls,
+            require_private_key_jwt=require_private_key_jwt,
+            client_public_key_pem=client_public_key_pem,
         ).start()
         mcp = FakeMCPServer(
             token_checker=oauth.access_tokens.__contains__,
