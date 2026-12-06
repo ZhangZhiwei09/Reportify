@@ -97,6 +97,21 @@ def test_test_job_runs_the_full_suite() -> None:
     assert all(step.get("continue-on-error") is not True for step in _job_steps("test"))
 
 
+def test_test_job_measures_coverage() -> None:
+    scripts = _run_scripts("test")
+    assert any("--cov=reportify" in script for script in scripts), "coverage is never collected"
+
+
+def test_test_job_enforces_the_coverage_gate() -> None:
+    scripts = _run_scripts("test")
+    gate = next((script for script in scripts if "coverage report" in script), None)
+    assert gate is not None, "09 §8 sets a 70% target; nothing fails the build when it slips"
+    assert "--fail-under=70" in gate
+    # The gate must cover the modules the document names, not just some of them.
+    for scope in ("core/ssrf.py", "modules/security/", "modules/runtime/", "query_builder.py"):
+        assert scope in gate, f"coverage gate ignores {scope}"
+
+
 def test_uv_pin_matches_the_dockerfile() -> None:
     match = re.search(r"uv==([0-9][0-9.]*)", DOCKERFILE)
     assert match is not None
