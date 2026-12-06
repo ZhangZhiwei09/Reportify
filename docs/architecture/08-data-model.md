@@ -171,6 +171,7 @@
 | `query_fingerprint` | text | NOT NULL | `sha256(sql + params + range)` |
 | `row_count` | bigint | NOT NULL | 实际读取行数 |
 | `columns` | JSONB | NOT NULL | 结果列与类型 |
+| `summary` | JSONB | NOT NULL DEFAULT `{}` | 聚合统计（行/列数、数值列 min/max/mean/sum、非数值列基数）；**不含原始值**（M36） |
 | `time_range` | tstzrange | NULL | 时间过滤范围 |
 | `filters` | JSONB | NOT NULL DEFAULT `{}` | 结构化过滤条件 |
 | `created_at` | timestamptz | NOT NULL | |
@@ -180,6 +181,10 @@
 
 > 实现注记（2026-11-22）：`time_range` 只在 `QuerySpec.time_range` 同时给出起止时写入 `tstzrange`；
 > 仅给一端时仍为 `NULL`，范围条件保存在 `filters`。`run_id` 由内置工具在查询成功后回填。
+>
+> 实现注记（2026-12-06，M36）：`summary` 由 `modules/connectors/summary.py` 在查询返回时计算，
+> 只存聚合（计数、范围、均值、总和、基数），**不存任何单元格原值**；列数上限 64，超出标 `truncated`。
+> 历史快照没有摘要，且**无法回填**——`summary = {}` 即「当时没算」。
 
 ### 6.6 `conversation`
 
@@ -607,8 +612,8 @@ erDiagram
    - **结论**（M12）：按保留期直接删除（`retention_run_event_days`，默认 90 天），不建归档表。
      证据：`modules/maintenance/service.py`、`tests/integration/test_maintenance.py`。
 3. `dataset_snapshot` 是否需要保存结果摘要（统计值）以支持离线复现？当前只存 SQL 与元数据。
-   - **结论**：未做。
-   - **Backlog**：B2。
+   - **结论**（M36）：已实现——`summary` 存聚合统计（行/列数、数值列 min/max/mean/sum、非数值列基数），
+     不含原始值。证据：`modules/connectors/summary.py`、迁移 `0012`、`tests/unit/test_snapshot_summary.py`。
 4. 是否为 `message.payload` 定义 JSON Schema 版本字段，以支持未来结构演进？
    - **结论**：未定义版本字段。
    - **Backlog**：B11。

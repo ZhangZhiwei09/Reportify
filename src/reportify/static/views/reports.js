@@ -7,8 +7,47 @@
   const rollbackVersion = document.getElementById("rollback-version");
   let selectedReport = null;
 
+  function shortId(value) {
+    return String(value || "").slice(0, 8);
+  }
+
+  // M36: a report must stay explainable after the source data moved on, so the
+  // snapshot summary (row/column counts, numeric ranges, cardinality) is shown
+  // above the raw JSON. Legacy snapshots have no summary — say so instead of
+  // rendering an empty list.
+  function snapshotLine(snapshot) {
+    const summary = (snapshot && snapshot.summary) || {};
+    const head = "快照 " + shortId(snapshot.id) + " · " + RF.formatTime(snapshot.executed_at);
+    if (summary.row_count === undefined) {
+      return head + " · 无摘要（历史快照）";
+    }
+    const columns = summary.columns || [];
+    const numbers = columns
+      .filter(function (item) { return item.kind === "numeric"; })
+      .slice(0, 3)
+      .map(function (item) {
+        return item.name + " " + item.min + "~" + item.max + "（均值 " + item.mean + "）";
+      });
+    const labels = columns
+      .filter(function (item) { return item.kind === "other"; })
+      .slice(0, 3)
+      .map(function (item) { return item.name + " " + item.distinct + " 个不同值"; });
+    const detail = numbers.concat(labels);
+    return head + " · " + summary.row_count + " 行 · " + summary.column_count + " 列" +
+      (summary.truncated ? "（列已截断）" : "") +
+      (detail.length ? "\n    " + detail.join("；") : "");
+  }
+
   async function showLineage(report) {
-    lineage.textContent = JSON.stringify(report.lineage, null, 2);
+    const snapshots = (report.lineage && report.lineage.snapshots) || [];
+    const lines = ["数据快照（" + snapshots.length + "）："];
+    if (snapshots.length) {
+      snapshots.forEach(function (snapshot) { lines.push("  " + snapshotLine(snapshot)); });
+    } else {
+      lines.push("  这份报告没有引用数据集快照。");
+    }
+    lines.push("", "原始 lineage JSON：");
+    lineage.textContent = lines.join("\n") + "\n" + JSON.stringify(report.lineage, null, 2);
   }
 
   function revisionLines(report, revisions) {

@@ -63,7 +63,7 @@ class ReportService:
 
         report_id = uuid4()
         generated_at = datetime.now(UTC)
-        lineage = self._build_lineage(schema, snapshots, generated_at)
+        lineage = build_lineage(schema, snapshots, generated_at)
         html = renderer_mod.render_report(
             report_id=str(report_id),
             title=schema.title,
@@ -322,34 +322,6 @@ class ReportService:
             )
             return list(rows.scalars().all())
 
-    def _build_lineage(
-        self,
-        schema: ReportSchema,
-        snapshots: list[DatasetSnapshot],
-        generated_at: datetime,
-    ) -> dict[str, Any]:
-        ordered = sorted(snapshots, key=lambda item: str(item.id))
-        return {
-            "generated_at": generated_at.isoformat(),
-            "renderer": renderer_mod.RENDERER_ID,
-            "template_name": schema.template_name,
-            "snapshot_ids": [str(item.id) for item in ordered],
-            "data_source_ids": sorted({str(item.data_source_id) for item in ordered}),
-            "snapshots": [
-                {
-                    "id": str(item.id),
-                    "data_source_id": str(item.data_source_id),
-                    "purpose": item.purpose,
-                    "sql": item.sql,
-                    "params": item.params,
-                    "row_count": item.row_count,
-                    "filters": item.filters,
-                    "executed_at": item.created_at.isoformat(),
-                }
-                for item in ordered
-            ],
-        }
-
     def _write(self, report_id: UUID, payload: bytes) -> Path:
         root = self._reports_dir.resolve()
         root.mkdir(parents=True, exist_ok=True)
@@ -358,3 +330,39 @@ class ReportService:
         tmp.write_bytes(payload)
         os.replace(tmp, target)
         return target
+
+
+def build_lineage(
+    schema: ReportSchema,
+    snapshots: list[DatasetSnapshot],
+    generated_at: datetime,
+) -> dict[str, Any]:
+    """Describe exactly which data a report was built from (04 §7, 08 §6.5).
+
+    M36 adds the snapshot summary — row/column counts, numeric ranges and
+    cardinality — so the report can still be explained after the source data has
+    moved on. Raw cell values are never part of it (see backlog B4).
+    """
+    ordered = sorted(snapshots, key=lambda item: str(item.id))
+    return {
+        "generated_at": generated_at.isoformat(),
+        "renderer": renderer_mod.RENDERER_ID,
+        "template_name": schema.template_name,
+        "snapshot_ids": [str(item.id) for item in ordered],
+        "data_source_ids": sorted({str(item.data_source_id) for item in ordered}),
+        "snapshots": [
+            {
+                "id": str(item.id),
+                "data_source_id": str(item.data_source_id),
+                "purpose": item.purpose,
+                "sql": item.sql,
+                "params": item.params,
+                "row_count": item.row_count,
+                "columns": item.columns,
+                "summary": item.summary or {},
+                "filters": item.filters,
+                "executed_at": item.created_at.isoformat(),
+            }
+            for item in ordered
+        ],
+    }

@@ -268,10 +268,15 @@ class AnalysisEngine(Protocol):
 | `time_range` | 时间过滤 |
 | `filters` | 结构化过滤 |
 | `row_count` | 实际读取行数 |
+| `summary` | 聚合统计：数值列 min/max/mean/sum、非数值列基数、空值计数（M36，**不含原始值**） |
 | `query_fingerprint` | SQL + 参数 + 范围的 hash |
 | `purpose` | inspect / profile / analysis / report |
 
 报告中的图表与指标必须引用 `snapshot_id` 或工具调用记录；没有 lineage 的数字不得进入报告。
+
+`summary` 让报告在**源数据变化之后**仍可解释：报告页能看到「当时读了多少行、数值范围与均值、分类基数」。
+它刻意只存聚合——保存原始行等于复制数据源，也等于复制其中的个人信息（见 B4）；
+历史快照没有摘要，且不可回填。
 
 ---
 
@@ -333,6 +338,7 @@ Pandas 是 MVP 引擎；接口不暴露 Pandas 类型给上层工具契约。
    - **结论**：两者都没做——profiling 会把前 20 个去重**原值**写入 `sample_values`。
    - **Backlog**：B4 —— 安全项，接入含个人信息的数据源之前必须处理。
 5. 是否需要保存分析结果的统计摘要，以支持报告离线复现？
-   - **结论**：未做，`dataset_snapshot` 只存 SQL 与元数据。
-   - **Backlog**：B2。
+   - **结论**（M36）：已实现——`dataset_snapshot.summary` 存聚合统计（不含原始值），
+     报告的 `lineage.snapshots[]` 透出，控制台以可读行呈现。证据：`modules/connectors/summary.py`、
+     `modules/reports/service.py`（`build_lineage`）、`tests/unit/test_snapshot_summary.py`。
 

@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, String, Text
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,6 +44,14 @@ class DatasetSnapshot(Base, TimestampMixin):
         JSONB,
         nullable=False,
         default=list,
+    )
+    # M36: aggregate-only statistics (counts, min/max/mean/sum, cardinality). No
+    # raw cell values — see modules/connectors/summary.py.
+    summary: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
     )
     time_range: Mapped[Any | None] = mapped_column(TSTZRANGE, nullable=True)
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
