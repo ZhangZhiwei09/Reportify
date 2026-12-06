@@ -30,7 +30,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "playwright>=1.65.3",
-    "pytest>=8,<9",
+    "pytest>=9.2.0,<10",
     "pytest-asyncio>=1",
     "pytest-cov>=7.1.0",
     "ruff>=0.5,<1",
