@@ -235,7 +235,8 @@ PR 上限 ≤5、`target-branch == "main"`、`uv` 条目带 `groups`。
 | dependabot | `uv run pytest tests/unit/test_dependabot.py -q` | 5 passed |
 | CI 契约 | `uv run pytest tests/unit/test_ci_workflow.py -q` | 16 passed（含新增 2 条） |
 | 探针库回收 | `docker exec reportify-postgres-1 psql -U reportify -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'reportify%'"` | 仅 `reportify` |
-| CI | PR #16 的 `lint` / `test` / `image` / `e2e` | 见 §12 |
+| CI | PR #16（run `47619512490`，head `95ccbf5`） | 四个 job 全 success；`test` job：`483 passed, 10 deselected in 159.55s`，覆盖率步骤 `TOTAL 7457 940 87%`，门禁 `TOTAL 1078 92 91%`；`e2e`：`10 passed in 12.51s`；`lint`：`All checks passed!` |
+| 合并 | PR #16 → squash | `7c1d197 chore(m34): pin config sync, coverage gate, migration reversibility and dependabot (#16)` |
 
 ## 10. Plan-Execution Diff
 
@@ -262,6 +263,7 @@ PR 上限 ≤5、`target-branch == "main"`、`uv` 条目带 `groups`。
 
 ## 12. Gate
 
-- 当前 `Review`，等待用户验收；PR #16 四个检查通过后 squash 合并。
+- 已合并：PR #16 → `7c1d197`（squash）。四个 job 全 success（run `47619512490`）。
+- Phase 保持 `Review`，等待用户验收。
 - 后续 backlog：备份/恢复 runbook（09 §6 仍只有一句话）、`mydocs/codemap/`、30 余条 Open Questions 收敛、跨主机压测。
 
