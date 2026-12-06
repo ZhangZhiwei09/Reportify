@@ -164,8 +164,10 @@ def render_pdf(html: str) -> bytes:
 | 4 | 镜像 | Dockerfile 安装 Chromium（`PLAYWRIGHT_BROWSERS_PATH=/app/.playwright`，chown appuser） |
 | 5 | UI | 报告库行操作增加「PDF」链接 |
 | 6 | 测试 | 单元 2、集成 2、E2E 1（真实 Chromium）；delivery 增加镜像断言 |
-| 7 | 文档 | 07 §5.5/§7.1、09 §9/§12、README、AGENTS/CLAUDE |
-| 8 | PR | 分支 `feat/m30-report-pdf` → PR #12 → 四个 job → squash 合并 |
+| 7 | CI 修复 | image job 首轮失败：slim 镜像缺 `libatomic1`（Playwright 的 node 驱动）→ 先装 `libatomic1 ca-certificates` |
+| 8 | CI 修复 | test job 暴露 `test_approvals` 的时序竞态（状态先置 waiting、事件后发布）→ 用例改为等待 `approval_required` |
+| 9 | 文档 | 07 §5.5/§7.1、09 §9/§12、README、AGENTS/CLAUDE |
+| 10 | PR | 分支 `feat/m30-report-pdf` → PR #12 → 四个 job → squash 合并 |
 
 ## 9. Verification Evidence
 
@@ -183,8 +185,10 @@ def render_pdf(html: str) -> bytes:
 | 项 | 计划 | 实际 | 原因 |
 | --- | --- | --- | --- |
 | E2E 调用方式 | 直接 `render_pdf` | 用 `ThreadPoolExecutor` 调用 | 会话级 Playwright 浏览器在本线程留下了运行中的 loop，同步 API 二次启动会报错 |
+| 镜像依赖 | 计划只装 Chromium | 追加 `libatomic1`/`ca-certificates` | Playwright 的 node 驱动在 slim 镜像缺 `libatomic.so.1` |
+| 审批用例 | 不在计划内 | 改为等待 `approval_required` 事件 | CI 暴露状态先于事件的时序竞态（产品行为正确） |
 | 依赖位置 | 计划运行时依赖 | 一致 | 端点需要 `playwright` |
-| 镜像体积 | 预计 +~450MB | 由 CI image job 实测 | 本地不重建镜像 |
+| 镜像体积 | 预计 +~450MB | 由 CI image job 实测（成功） | 本地不重建镜像 |
 | 测试条数 | 计划 5 条（2+2+1） | 5 条 | 与计划一致 |
 
 ## 11. Review Verdict
