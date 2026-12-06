@@ -27,9 +27,19 @@ COPY alembic.ini ./alembic.ini
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    # PDF export (M30) needs a browser inside the image and appuser must read it.
+    PLAYWRIGHT_BROWSERS_PATH=/app/.playwright
 
-RUN mkdir -p /app/workspace /app/reports && chown -R appuser:appuser /app
+# Playwright's bundled node driver needs libatomic; slim images omit it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN playwright install --with-deps chromium \
+    && mkdir -p /app/workspace /app/reports \
+    && chown -R appuser:appuser /app
+
 USER appuser
 
 EXPOSE 8000

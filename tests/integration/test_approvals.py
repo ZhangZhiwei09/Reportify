@@ -59,6 +59,29 @@ def _pending(client, run_id: str) -> list[dict]:
     return client.get(f"/api/v1/runs/{run_id}/approvals").json()["approvals"]
 
 
+def _wait_for_event(
+    database_url: str,
+    run_id: str,
+    event_type: str,
+    *,
+    wait_seconds: float = 5.0,
+) -> list[str]:
+    """Parking marks the run waiting before the event is published; wait for it."""
+    deadline = time.monotonic() + wait_seconds
+    names: list[str] = []
+    while time.monotonic() < deadline:
+        rows = run_sql(
+            database_url,
+            "SELECT event_type FROM run_event WHERE run_id = :run_id ORDER BY sequence",
+            run_id=run_id,
+        )
+        names = [row["event_type"] for row in rows]
+        if event_type in names:
+            return names
+        time.sleep(0.05)
+    raise AssertionError(f"{event_type} never recorded; events={names}")
+
+
 def test_destructive_tool_waits_for_approval(client_factory, fake_mcp, database_url) -> None:
     slug = unique_slug()
     model_name = expected_model_name(slug, "echo")
@@ -70,12 +93,8 @@ def test_destructive_tool_waits_for_approval(client_factory, fake_mcp, database_
     assert fake_mcp.calls == []  # approval gates execution
 
     # Read events from the database: the SSE endpoint stays open on a parked run.
-    events = run_sql(
-        database_url,
-        "SELECT event_type FROM run_event WHERE run_id = :run_id ORDER BY sequence",
-        run_id=sent["run_id"],
-    )
-    assert "approval_required" in [row["event_type"] for row in events]
+    names = _wait_for_event(database_url, sent["run_id"], "approval_required")
+    assert "approval_required" in names
 
     pending = _pending(client, sent["run_id"])
     assert len(pending) == 1

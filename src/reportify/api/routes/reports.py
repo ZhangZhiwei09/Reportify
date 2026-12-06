@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import FileResponse
 
 from reportify.api.deps import get_report_service, require_auth
+from reportify.core.errors import DependencyUnavailable
+from reportify.modules.reports import pdf
 from reportify.modules.reports.schemas import (
     ReportDiff,
     ReportRefView,
@@ -95,6 +97,32 @@ async def download_report(
             # A report is a standalone artifact with inline ECharts; the console
             # keeps its strict CSP, only this file gets its own policy.
             "Content-Security-Policy": REPORT_CONTENT_SECURITY_POLICY,
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/{report_id}/pdf")
+async def download_report_pdf(
+    report_id: UUID,
+    service: Annotated[ReportService, Depends(get_report_service)],
+) -> FileResponse:
+    """Render the stored report to PDF once, then reuse the cached file (M30)."""
+    report = await service.get(report_id)
+    html_path = service.file_path(report)
+    pdf_path = html_path.with_suffix(".pdf")
+    if not pdf_path.is_file():
+        try:
+            payload = await pdf.html_to_pdf(html_path.read_text(encoding="utf-8"))
+        except pdf.PdfUnavailable as exc:
+            raise DependencyUnavailable(str(exc)) from exc
+        pdf_path.write_bytes(payload)
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        filename=f"{report_id}.pdf",
+        headers={
+            "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
     )

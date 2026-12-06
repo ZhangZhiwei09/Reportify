@@ -117,11 +117,17 @@
     open.href = "/api/v1/reports/" + report.id + "/download";
     open.target = "_blank";
     open.rel = "noopener";
+    const pdf = RF.el("a", "PDF", "btn");
+    pdf.href = "/api/v1/reports/" + report.id + "/pdf";
+    pdf.target = "_blank";
+    pdf.rel = "noopener";
     actions.appendChild(versions);
     actions.appendChild(document.createTextNode(" "));
     actions.appendChild(view);
     actions.appendChild(document.createTextNode(" "));
     actions.appendChild(open);
+    actions.appendChild(document.createTextNode(" "));
+    actions.appendChild(pdf);
     row.appendChild(actions);
     return row;
   }
