@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from reportify.core.jsonable import jsonable
 from reportify.db.models import Conversation, Message
 
 
@@ -94,7 +95,7 @@ async def append_message(
             role=role,
             message_type=message_type,
             content=content,
-            payload=payload or {},
+            payload=jsonable(payload or {}),
         )
         conversation.last_message_at = datetime.now(UTC)
         session.add(message)

@@ -11,6 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from reportify.core.jsonable import jsonable
 from reportify.db.models import ToolCallAudit, ToolDefinition, ToolGrant
 
 
@@ -255,8 +256,8 @@ async def write_audit(
         tool_definition_id=tool_definition_id,
         tool_name=tool_name,
         source=source,
-        arguments_redacted=arguments_redacted or {},
-        result_summary=result_summary or {},
+        arguments_redacted=jsonable(arguments_redacted or {}),
+        result_summary=jsonable(result_summary or {}),
         status=status,
         error_code=error_code,
         duration_ms=duration_ms,

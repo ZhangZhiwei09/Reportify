@@ -204,6 +204,11 @@ async def query_dataset(
 ) -> ToolResult:
     """用结构化 QuerySpec 做只读查询，返回预览、lineage 与 snapshot_id。
 
+    明细查询只传 columns；聚合查询只传 aggregates（可带 group_by），
+    **不要同时传 columns 与 aggregates**——两者互斥，会被参数校验拒绝。
+    例：按 region 汇总金额 = {table, aggregates=[{func: sum, column: amount, alias: total}],
+    group_by=[{name: region}]}。
+
     Args:
         data_source_id: 数据源 ID。
         spec: 结构化查询条件；不支持原始 SQL。
