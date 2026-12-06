@@ -152,6 +152,8 @@
 | DELETE | `/mcp/tools/{tool_id}/grant` | 撤销授权 |
 | GET | `/mcp/audits` | 调用审计（按 Server/工具/状态过滤） |
 | POST | `/mcp/servers/{id}/oauth/start` | 启动 OAuth 授权，返回同意 URL（同时设置签名 state Cookie） |
+| POST | `/mcp/servers/{id}/oauth/device` | 启动设备码授权，返回 `user_code` 与验证地址（M23） |
+| GET | `/mcp/servers/{id}/oauth/device/{device_id}` | 查询设备码状态：`pending`/`authorized`/`expired`/`error` |
 | GET | `/mcp/oauth/callback` | 浏览器回调：校验 state → 交换 token → 303 回 `/mcp`（**不需要 Bearer**） |
 
 > `oauth/callback` 是唯一绕过 `require_auth` 的 API 路由：浏览器跳转带不了 Bearer。

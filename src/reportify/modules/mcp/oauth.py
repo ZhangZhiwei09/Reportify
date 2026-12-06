@@ -8,6 +8,7 @@ client id, redirect uri) is cached on ``mcp_server``.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -15,11 +16,11 @@ import json
 import logging
 import secrets
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 from sqlalchemy import select
@@ -42,6 +43,13 @@ TOKEN_SECRET_NAME = "mcp-oauth:{slug}"
 CLIENT_SECRET_NAME = "mcp-oauth-client:{slug}"
 OAUTH_STATE_COOKIE = "reportify_oauth_state"
 
+# Device grant (M23, RFC 8628).
+DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
+DEVICE_DEFAULT_EXPIRES_SECONDS = 900
+DEVICE_DEFAULT_INTERVAL_SECONDS = 5.0
+DEVICE_SLOW_DOWN_INCREMENT_SECONDS = 5.0
+DEVICE_FINISHED_TTL_SECONDS = 300
+
 
 class OAuthError(RuntimeError):
     """An authorization step failed; safe to show to a local operator."""
@@ -58,6 +66,36 @@ class OAuthDiscovery:
     token_endpoint: str
     registration_endpoint: str | None
     scopes_supported: tuple[str, ...]
+    device_authorization_endpoint: str | None = None
+
+
+@dataclass
+class DeviceSession:
+    """One in-flight device authorization (M23).
+
+    ``device_code`` is the bearer of the pending grant: it stays in this process
+    and is never returned to the browser. The API only exposes ``device_id`` and
+    the human-readable ``user_code``.
+    """
+
+    device_id: str
+    server_id: UUID
+    device_code: str
+    user_code: str
+    verification_uri: str
+    verification_uri_complete: str | None
+    interval: float
+    expires_at: float
+    client_id: str
+    token_endpoint: str
+    client_secret: str | None
+    status: str = "pending"
+    error: str | None = None
+    task: asyncio.Task[None] | None = field(default=None)
+
+    @property
+    def expires_in(self) -> int:
+        return max(0, int(self.expires_at - time.monotonic()))
 
 
 @dataclass(frozen=True)
@@ -178,12 +216,18 @@ async def discover(
     if not authorization_endpoint or not token_endpoint:
         raise OAuthError("authorization server metadata is incomplete")
     registration_endpoint = str(metadata.get("registration_endpoint") or "") or None
+    device_endpoint = str(metadata.get("device_authorization_endpoint") or "") or None
 
     methods = metadata.get("code_challenge_methods_supported")
     if methods is not None and "S256" not in methods:
         raise OAuthError("authorization server does not support PKCE S256")
 
-    for endpoint in (authorization_endpoint, token_endpoint, registration_endpoint):
+    for endpoint in (
+        authorization_endpoint,
+        token_endpoint,
+        registration_endpoint,
+        device_endpoint,
+    ):
         if endpoint:
             _validate(endpoint, allow_loopback)
 
@@ -193,6 +237,7 @@ async def discover(
         token_endpoint=token_endpoint,
         registration_endpoint=registration_endpoint,
         scopes_supported=tuple(str(item) for item in metadata.get("scopes_supported") or ()),
+        device_authorization_endpoint=device_endpoint,
     )
 
 
@@ -252,6 +297,7 @@ class MCPOAuthService:
         self._state_key = state_key
         self._allow_loopback = allow_loopback
         self._timeout = timeout
+        self._devices: dict[str, DeviceSession] = {}
 
     async def start(self, server_id: UUID, *, redirect_uri: str) -> OAuthStart:
         async with self._session_factory() as session:
@@ -296,6 +342,105 @@ class MCPOAuthService:
             state=state,
             redirect_uri=redirect_uri,
         )
+
+    async def start_device(self, server_id: UUID, *, redirect_uri: str) -> DeviceSession:
+        """Begin an RFC 8628 device authorization (M23).
+
+        The server publishes ``device_authorization_endpoint``; we keep the
+        ``device_code`` in this process and poll the token endpoint in the
+        background. The browser only ever sees the human-readable code.
+        """
+        async with self._session_factory() as session:
+            server = await mcp_repo.get_server(session, server_id)
+        if server is None:
+            raise NotFound(f"mcp server not found: {server_id}")
+        if not server.url:
+            raise OAuthError("mcp server has no url")
+        if not server.enabled:
+            raise OAuthError("mcp server is disabled")
+
+        discovery = await discover(
+            server.url,
+            allow_loopback=self._allow_loopback,
+            request_timeout=self._timeout,
+        )
+        if not discovery.device_authorization_endpoint:
+            raise OAuthError("authorization server does not support the device authorization grant")
+        # Registration is shared with the code flow, so the redirect URI keeps a
+        # valid client document even though this grant never redirects.
+        client_id = await self._ensure_client(server, discovery, redirect_uri)
+        async with self._session_factory() as session:
+            stored = await mcp_repo.get_server(session, server_id)
+            client_secret = (
+                await self._client_secret(session, stored) if stored is not None else None
+            )
+
+        form = {"client_id": client_id}
+        if discovery.scopes_supported:
+            form["scope"] = " ".join(discovery.scopes_supported)
+        status_code, payload = await self._post_json(
+            discovery.device_authorization_endpoint,
+            form,
+        )
+        if status_code != 200:
+            raise OAuthError(f"device authorization endpoint returned HTTP {status_code}")
+        device_code = str(payload.get("device_code") or "")
+        user_code = str(payload.get("user_code") or "")
+        verification_uri = str(payload.get("verification_uri") or "")
+        if not device_code or not user_code or not verification_uri:
+            raise OAuthError("device authorization response is incomplete")
+
+        raw_expires = payload.get("expires_in")
+        raw_interval = payload.get("interval")
+        device_session = DeviceSession(
+            device_id=uuid4().hex,
+            server_id=server.id,
+            device_code=device_code,
+            user_code=user_code,
+            verification_uri=verification_uri,
+            verification_uri_complete=(
+                str(payload["verification_uri_complete"])
+                if payload.get("verification_uri_complete")
+                else None
+            ),
+            interval=(
+                float(raw_interval)
+                if isinstance(raw_interval, int | float) and raw_interval > 0
+                else DEVICE_DEFAULT_INTERVAL_SECONDS
+            ),
+            expires_at=time.monotonic()
+            + (
+                float(raw_expires)
+                if isinstance(raw_expires, int | float) and raw_expires > 0
+                else DEVICE_DEFAULT_EXPIRES_SECONDS
+            ),
+            client_id=client_id,
+            token_endpoint=discovery.token_endpoint,
+            client_secret=client_secret,
+        )
+        self._purge_devices()
+        self._devices[device_session.device_id] = device_session
+        device_session.task = asyncio.create_task(self._poll_device(device_session))
+        return device_session
+
+    def device_status(self, device_id: str, server_id: UUID) -> DeviceSession:
+        device_session = self._devices.get(device_id)
+        if device_session is None or device_session.server_id != server_id:
+            raise NotFound(f"oauth device session not found: {device_id}")
+        return device_session
+
+    async def aclose(self) -> None:
+        """Cancel every pending device poller (called from ``close_services``)."""
+        tasks = [
+            item.task
+            for item in self._devices.values()
+            if item.task is not None and not item.task.done()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._devices.clear()
 
     async def complete(self, *, code: str, state: str, cookie_state: str | None) -> UUID:
         if not cookie_state or not hmac.compare_digest(state, cookie_state):
@@ -514,27 +659,140 @@ class MCPOAuthService:
         token_endpoint: str,
         data: dict[str, str],
     ) -> dict[str, Any]:
-        if not token_endpoint:
-            raise OAuthError("oauth token endpoint is unknown")
-        _validate(token_endpoint, self._allow_loopback)
+        status_code, payload = await self._post_json(token_endpoint, data)
+        if status_code != 200:
+            raise OAuthError(f"oauth token endpoint returned HTTP {status_code}")
+        if not payload.get("access_token"):
+            raise OAuthError("oauth token response has no access_token")
+        return payload
+
+    async def _post_json(
+        self,
+        url: str,
+        data: dict[str, str],
+    ) -> tuple[int, dict[str, Any]]:
+        """POST a form and return ``(status, json)``; errors stay inspectable."""
+        if not url:
+            raise OAuthError("oauth endpoint is unknown")
+        _validate(url, self._allow_loopback)
         try:
             async with httpx2.AsyncClient(
                 timeout=self._timeout,
                 follow_redirects=False,
             ) as client:
                 response = await client.post(
-                    token_endpoint,
+                    url,
                     data=data,
                     headers={"Accept": "application/json"},
                 )
         except httpx2.HTTPError as exc:
             raise OAuthError("oauth token request failed") from exc
-        if response.status_code != 200:
-            raise OAuthError(f"oauth token endpoint returned HTTP {response.status_code}")
-        payload = response.json()
-        if not isinstance(payload, dict) or not payload.get("access_token"):
-            raise OAuthError("oauth token response has no access_token")
-        return payload
+        try:
+            payload: Any = response.json()
+        except ValueError:
+            payload = {}
+        return response.status_code, payload if isinstance(payload, dict) else {}
+
+    # ----------------------------------------------------------- device grant
+
+    async def _poll_device(self, device_session: DeviceSession) -> None:
+        try:
+            while True:
+                remaining = device_session.expires_at - time.monotonic()
+                if remaining <= 0:
+                    self._finish(device_session, "expired", "device code expired")
+                    return
+                await asyncio.sleep(min(device_session.interval, remaining))
+                if time.monotonic() >= device_session.expires_at:
+                    self._finish(device_session, "expired", "device code expired")
+                    return
+
+                form = {
+                    "grant_type": DEVICE_GRANT_TYPE,
+                    "device_code": device_session.device_code,
+                    "client_id": device_session.client_id,
+                }
+                if device_session.client_secret:
+                    form["client_secret"] = device_session.client_secret
+                status_code, payload = await self._post_json(
+                    device_session.token_endpoint,
+                    form,
+                )
+                if status_code == 200 and payload.get("access_token"):
+                    await self._complete_device(device_session, payload)
+                    return
+
+                error = str(payload.get("error") or "")
+                if error == "authorization_pending":
+                    continue
+                if error == "slow_down":
+                    device_session.interval += DEVICE_SLOW_DOWN_INCREMENT_SECONDS
+                    continue
+                if error == "expired_token":
+                    self._finish(device_session, "expired", "device code expired")
+                    return
+                if error == "access_denied":
+                    self._finish(device_session, "error", "authorization was denied")
+                    return
+                self._finish(
+                    device_session,
+                    "error",
+                    f"device authorization failed: {error or 'HTTP ' + str(status_code)}",
+                )
+                return
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a background task must stay quiet
+            logger.warning(
+                "device authorization poll failed",
+                extra={"error": str(exc)[:200]},
+            )
+            self._finish(device_session, "error", str(exc)[:200])
+
+    async def _complete_device(
+        self,
+        device_session: DeviceSession,
+        payload: dict[str, Any],
+    ) -> None:
+        bundle = self._bundle(
+            payload,
+            client_id=device_session.client_id,
+            token_endpoint=device_session.token_endpoint,
+        )
+        async with self._session_factory() as session:
+            server = await mcp_repo.get_server(session, device_session.server_id)
+            if server is None:
+                self._finish(device_session, "error", "mcp server disappeared")
+                return
+            await self._store_tokens(session, server, bundle)
+            server.auth_type = "oauth"
+            server.status = "connected"
+            server.last_error = None
+            await session.commit()
+        self._finish(device_session, "authorized", None)
+        logger.info(
+            "device authorization completed",
+            extra={"mcp_server_id": str(device_session.server_id)},
+        )
+
+    @staticmethod
+    def _finish(
+        device_session: DeviceSession,
+        status: str,
+        error: str | None,
+    ) -> None:
+        device_session.status = status
+        device_session.error = error
+
+    def _purge_devices(self) -> None:
+        now = time.monotonic()
+        stale = [
+            key
+            for key, item in self._devices.items()
+            if item.status != "pending" and item.expires_at + DEVICE_FINISHED_TTL_SECONDS < now
+        ]
+        for key in stale:
+            self._devices.pop(key, None)
 
     @staticmethod
     def _bundle(

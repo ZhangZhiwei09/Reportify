@@ -320,8 +320,9 @@ M18 校正项目规则状态、`/ready` 增加 Redis 检查、Compose 增加一�
 M19 增加 GitHub Actions CI（`lint` + 真实 PostgreSQL/Redis 上的全量测试）与 PR 契约模板；
 M20 让 migrate/api/worker 共享一个镜像，并在 CI 中构建镜像、起 Compose 栈、以 `/ready` 冒烟；
 M21 把工具注册表 upsert 改为 `ON CONFLICT` 原子写，并用两个真实 arq worker 验证「同一队列、
-恰好执行一次、可并发重叠」；M22 统一全仓 `ruff format` 并把它纳入 CI。
-未做：跨机器多 worker 压测；OAuth 设备码与 `private_key_jwt`。
+恰好执行一次、可并发重叠」；M22 统一全仓 `ruff format` 并把它纳入 CI；M23 增加 MCP OAuth 设备码（RFC 8628）：服务端持有
+`device_code` 并后台轮询，管理台显示 `user_code` 与终态。
+未做：跨机器多 worker 压测；OAuth `private_key_jwt`。
 `docker-compose.yml` 含 migrate/api/worker/postgres/redis 五个服务。
 
 每个里程碑结束必须更新 Spec 与本文档，记录偏差。

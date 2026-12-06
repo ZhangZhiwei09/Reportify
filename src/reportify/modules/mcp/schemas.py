@@ -106,6 +106,29 @@ class OAuthStart(BaseModel):
     redirect_uri: str
 
 
+class OAuthDeviceStart(BaseModel):
+    """Device grant: the operator enters a code on another device (M23)."""
+
+    device_id: str
+    user_code: str
+    verification_uri: str
+    verification_uri_complete: str | None = None
+    expires_in: int
+    interval: int
+    status: Literal["pending"] = "pending"
+
+
+class OAuthDeviceStatus(BaseModel):
+    """Server-side state of one device authorization; never exposes the code."""
+
+    device_id: str
+    server_id: UUID
+    status: Literal["pending", "authorized", "expired", "error"]
+    user_code: str
+    verification_uri: str
+    error: str | None = None
+
+
 class DiscoveryResult(BaseModel):
     server_id: UUID
     tools_discovered: int = 0

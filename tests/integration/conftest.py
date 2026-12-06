@@ -321,6 +321,12 @@ def oauth_pair():
         client_id: str = "test-client",
         client_secret: str | None = None,
         allow_registration: bool = True,
+        device: bool = False,
+        device_interval: int = 1,
+        device_expires_in: int = 30,
+        device_auto_approve_after: int | None = None,
+        device_deny_after: int | None = None,
+        device_slow_down_polls: int = 0,
     ):
         oauth = FakeOAuthServer(
             expires_in=expires_in,
@@ -328,6 +334,12 @@ def oauth_pair():
             client_id=client_id,
             client_secret=client_secret,
             allow_registration=allow_registration,
+            device=device,
+            device_interval=device_interval,
+            device_expires_in=device_expires_in,
+            device_auto_approve_after=device_auto_approve_after,
+            device_deny_after=device_deny_after,
+            device_slow_down_polls=device_slow_down_polls,
         ).start()
         mcp = FakeMCPServer(
             token_checker=oauth.access_tokens.__contains__,
