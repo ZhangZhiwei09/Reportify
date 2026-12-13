@@ -89,6 +89,79 @@ class _Catalog:
     columns: dict[tuple[str, str], ColumnSchema]
 
 
+def _coerce_temporal_values(spec: QuerySpec, catalog: _Catalog) -> QuerySpec:
+    """Give asyncpg the Python type the target column expects.
+
+    The planner supplies ISO strings for filter values, but asyncpg binds a
+    ``date`` column with ``date`` objects only; passing a string raises
+    ``'str' object has no attribute 'toordinal'``. Values are coerced only when
+    the target column is temporal, so text columns keep their literals.
+    """
+
+    def _kind(column_name: str) -> str | None:
+        column = catalog.columns.get((spec.table, column_name))
+        if column is None or column.normalized_type != "temporal":
+            return None
+        return "date" if column.native_type.strip().lower() == "date" else "timestamp"
+
+    def _coerce(value: Any, kind: str) -> Any:
+        if isinstance(value, list):
+            return [_coerce(item, kind) for item in value]
+        if kind == "date":
+            if isinstance(value, datetime):
+                return value.date()
+            if isinstance(value, date):
+                return value
+            if isinstance(value, str):
+                try:
+                    return datetime.fromisoformat(value).date()
+                except ValueError:
+                    return value
+            return value
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, date):
+            return datetime(value.year, value.month, value.day)
+        if isinstance(value, str):
+            try:
+                return datetime.fromisoformat(value)
+            except ValueError:
+                return value
+        return value
+
+    filters: list[Any] = []
+    changed = False
+    for filter_ in spec.filters:
+        kind = _kind(filter_.column)
+        if kind is None:
+            filters.append(filter_)
+            continue
+        coerced = _coerce(filter_.value, kind)
+        if coerced is not filter_.value and coerced != filter_.value:
+            filters.append(filter_.model_copy(update={"value": coerced}))
+            changed = True
+        else:
+            filters.append(filter_)
+
+    time_range = spec.time_range
+    if time_range is not None:
+        kind = _kind(time_range.column)
+        if kind is not None:
+            updated = time_range.model_copy(
+                update={
+                    "start": _coerce(time_range.start, kind),
+                    "end": _coerce(time_range.end, kind),
+                }
+            )
+            if updated != time_range:
+                time_range = updated
+                changed = True
+
+    if not changed:
+        return spec
+    return spec.model_copy(update={"filters": filters, "time_range": time_range})
+
+
 class PostgresConnector:
     def __init__(
         self,
@@ -233,6 +306,7 @@ class PostgresConnector:
         max_limit: int | None = None,
     ) -> ResultSet:
         catalog = await self._load_catalog()
+        spec = _coerce_temporal_values(spec, catalog)
         builder = SafeQueryBuilder(
             postgres_dialect(),
             catalog.allowlist,
